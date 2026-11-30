@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>Scrapbook / jobs</title>
+<style>
+body{margin:0;background:#fff;color:#353535;font:10px/16px Verdana,sans-serif;min-height:900px}
+#wrap{position:absolute;left:104px;width:1010px;padding-bottom:80px}
+#logo{height:62px;font:italic 30px/62px "Courier New",monospace;letter-spacing:-1px;color:#222}
+.bar{white-space:nowrap;font-weight:700;display:flex;gap:6px;align-items:baseline}
+#nav{margin-top:13px}
+#ctl{margin-top:20px;gap:10px}
+.sep{color:#bbb;font-weight:400}
+a{color:#000;text-decoration:none;font-weight:700;cursor:pointer}
+a:hover{text-decoration:underline}
+a.on{text-decoration:underline}
+a.dim,.dim{color:#999}
+#status{color:#aa002c;font-style:italic;font-weight:400}
+#demo{margin-top:14px;padding:6px 10px;background:#fdf6d8;border:1px solid #e9dca0;display:none}
+
+/* layout: queue | ad | cv + letter + questions | decision */
+#view{margin-top:22px;display:grid;grid-template-columns:190px 290px 320px 162px;gap:16px;align-items:start}
+#view.full{display:block}
+h3{font:italic 15px/20px "Courier New",monospace;letter-spacing:-.5px;color:#111;margin:0 0 6px}
+.lbl{font-weight:700;color:#111;margin:14px 0 4px}
+.lbl:first-child{margin-top:0}
+.box{border:1px solid #ddd;padding:8px 10px;background:#fff}
+
+/* queue */
+.q{padding:6px 8px 7px;border-left:3px solid transparent;cursor:pointer;margin-bottom:2px}
+.q:hover{background:#f6f6f3}
+.q.sel{background:#f1f0ea;border-left-color:#000}
+.q b{display:block;color:#111}
+.q .meta{color:#777}
+.grp{font-weight:700;color:#999;margin:12px 0 4px 2px;text-transform:lowercase}
+.grp:first-child{margin-top:0}
+.fit{display:inline-block;min-width:24px;text-align:center;font-weight:700;border-radius:2px;padding:0 3px;color:#fff}
+
+/* ad */
+.title{font:bold 14px/18px Verdana,sans-serif;color:#111}
+.sub{color:#666;margin:2px 0 8px}
+.reasons div{padding-left:14px;text-indent:-14px}
+.ok{color:#2f7d4f}.warn{color:#aa002c}
+.desc{white-space:pre-wrap;max-height:360px;overflow:auto;color:#444;font-size:10px;line-height:15px}
+
+/* cv changes */
+.chg{border:1px solid #ddd;padding:7px 9px;margin-bottom:6px}
+.chg.drop{opacity:.45}
+.chg .sec{font-weight:700;color:#777;font-size:9px;text-transform:uppercase;letter-spacing:.5px}
+.chg .before{color:#999;text-decoration:line-through;margin:2px 0}
+.chg .after{color:#111}
+.chg .why{color:#777;font-style:italic;margin-top:3px}
+.chg .act{margin-top:4px}
+.chg .act a{font-weight:400;color:#999;margin-right:8px}
+.chg .act a.on{font-weight:700;color:#000;text-decoration:none}
+textarea,input[type=text],input[type=number],select{width:100%;box-sizing:border-box;border:1px solid #ccc;font:10px/15px Verdana,sans-serif;color:#222;padding:6px 8px;outline:none;background:#fff}
+textarea:focus,input:focus,select:focus{border-color:#000}
+textarea{resize:vertical}
+.qa{margin-bottom:9px}
+.qa .qt{color:#111;margin-bottom:3px}
+.tag{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:0 4px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.tag.bg{background:#e6eef7;color:#2c5a8c}
+.tag.app{background:#f7e9e6;color:#8c3a2c}
+.qa.missing textarea{border-color:#aa002c}
+
+/* decision */
+.big{font:bold 34px/38px Verdana,sans-serif;color:#111}
+.chk div{color:#555}
+.yn{display:flex;gap:8px;margin:14px 0 6px}
+.yn a{flex:1;text-align:center;padding:9px 0;border:1px solid #000;font-size:12px}
+.yn a.y{background:#000;color:#fff}
+.yn a:hover{text-decoration:none;opacity:.8}
+.keys{color:#999;font-size:9px;line-height:14px}
+#dmsg{color:#aa002c;font-style:italic;min-height:16px;margin-top:4px}
+.ev{color:#666;font-size:9px;line-height:14px;margin-bottom:3px}
+.ev i{color:#999;font-style:normal}
+.packet a{display:block;margin-bottom:4px}
+
+/* pipeline board */
+.empty{color:#777;max-width:520px;line-height:18px}
+
+/* profile */
+.pf{display:grid;grid-template-columns:330px 1fr;gap:28px;max-width:1000px}
+.pf .lbl{margin-top:12px}
+.hint{color:#999;font-size:9px;margin-top:2px}
+.fact{border-bottom:1px solid #eee;padding:5px 0}
+.fact b{display:block;color:#111;font-weight:400}
+
+/* auth gate (same as journal) */
+#auth{position:fixed;inset:0;background:#fff;z-index:50;display:none}
+#auth .abox{position:absolute;left:104px;top:150px;width:300px}
+#auth .lg{font:italic 30px/40px "Courier New",monospace;letter-spacing:-1px;color:#222}
+#auth .asub{color:#777;margin:2px 0 18px}
+#auth input{display:block;width:100%;box-sizing:border-box;border:1px solid #ccc;font:11px/16px Verdana,sans-serif;padding:7px 9px;margin-bottom:8px;outline:none}
+#auth input:focus{border-color:#000}
+#auth .btns{margin-top:12px}
+#amsg{min-height:30px;color:#aa002c;font-style:italic;margin:2px 0}
+#amsg.ok{color:#2f7d4f}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="logo">scrapbook</div>
+  <div id="nav" class="bar"><a href="index.html">projects</a><span class="sep">·</span><a href="calendar.html">weather calendar</a><span class="sep">·</span><a href="journal.html">journal</a><span class="sep">·</span><a class="on">jobs</a></div>
+  <div id="demo">Demo data: nothing here is saved. Open <a href="jobs.html">jobs.html</a> without <code>?demo</code> to use your own.</div>
+  <div id="ctl" class="bar"></div>
+  <div id="view"></div>
+</div>
+<div id="auth"><div class="abox">
+  <div class="lg">scrapbook</div><div class="asub" id="asub">jobs · sign in</div>
+  <input id="em" type="email" placeholder="email" autocomplete="email">
+  <input id="pw" type="password" placeholder="password" autocomplete="current-password">
+  <div id="amsg"></div>
+  <div class="btns"><a id="go">sign in</a> · <a id="mode" class="dim">create account</a> · <a href="jobs.html?demo" class="dim">try demo</a></div>
+</div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const DEMO=new URLSearchParams(location.search).has('demo');
+const STATUS={proposed:'to review',skipped:'skipped',approved:'approved · queued for agent',preparing:'agent preparing',
+  ready:'ready to submit',submitted:'submitted',responded:'reply received',interview:'interview',offer:'offer',rejected:'rejected',withdrawn:'withdrawn'};
+const PIPE=['ready','preparing','approved','submitted','responded','interview','offer','rejected','withdrawn','skipped'];
+let sb=null,user=null,JOBS=[],PROFILE=null,tab='review',sel=null,lastDecision=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?esc(u):null;          // agent-sourced links: http(s) only
+const now=()=>new Date().toISOString();
+const ago=t=>{if(!t)return'';const m=(Date.now()-new Date(t))/6e4;return m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const fitColor=s=>s>=80?'#2f7d4f':s>=60?'#b08a1e':'#aa002c';
+function status(t){const s=$('status');if(s)s.textContent=t||''}
+
+/* =====================================================================
+   STORAGE — Supabase tables jobs + job_profile (see jobs-schema.sql).
+   Demo mode keeps everything in memory.
+   ===================================================================== */
+const api={
+  async load(){
+    if(DEMO){JOBS=sampleJobs();PROFILE=sampleProfile();return}
+    const [j,p]=await Promise.all([
+      sb.from('jobs').select('*').order('fit_score',{ascending:false,nullsFirst:false}),
+      sb.from('job_profile').select('*').maybeSingle()]);
+    if(j.error)throw j.error;if(p.error)throw p.error;
+    JOBS=j.data;PROFILE=p.data||{prefs:{},base_cv:'',facts:[]};
+  },
+  async job(j,patch){
+    Object.assign(j,patch);if(DEMO)return;
+    status('saving…');
+    const{error}=await sb.from('jobs').update(patch).eq('id',j.id);
+    status(error?'not saved: '+error.message:'');
+  },
+  async profile(patch){
+    Object.assign(PROFILE,patch);if(DEMO)return;
+    status('saving…');
+    const{error}=await sb.from('job_profile').upsert({user_id:user.id,prefs:PROFILE.prefs,base_cv:PROFILE.base_cv,facts:PROFILE.facts});
+    status(error?'not saved: '+error.message:'');
+  }
+};
+const ev=(j,text,who='you')=>[...(j.events||[]),{at:now(),who,text}];
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+const review=()=>JOBS.filter(j=>j.status==='proposed');
+const pipeline=()=>JOBS.filter(j=>j.status!=='proposed').sort((a,b)=>PIPE.indexOf(a.status)-PIPE.indexOf(b.status));
+
+function render(){
+  const n=review().length,p=JOBS.filter(j=>!['proposed','skipped'].includes(j.status)).length;
+  const newest=JOBS.reduce((m,j)=>j.created_at>m?j.created_at:m,'');
+  $('ctl').innerHTML=
+    `<a data-tab="review" class="${tab==='review'?'on':''}">review (${n})</a><span class="sep">·</span>`+
+    `<a data-tab="pipeline" class="${tab==='pipeline'?'on':''}">pipeline (${p})</a><span class="sep">·</span>`+
+    `<a data-tab="profile" class="${tab==='profile'?'on':''}">profile</a><span class="sep">·</span>`+
+    `<span class="dim" style="font-weight:400">${newest?'newest ad '+ago(newest):'no ads yet'}</span>`+
+    (DEMO?'':`<span class="sep">·</span><span class="dim" style="font-weight:400">${esc(user?.email)}</span><a data-so class="dim">sign out</a>`)+
+    `<span id="status"></span>`;
+  $('ctl').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;sel=null;render()});
+  const so=$('ctl').querySelector('[data-so]');if(so)so.onclick=signOut;
+  if(tab==='profile')return renderProfile();
+  const list=tab==='review'?review():pipeline();
+  if(!list.find(j=>j.id===sel))sel=list[0]?.id||null;
+  const V=$('view');V.className='';
+  if(!list.length){
+    V.className='full';
+    V.innerHTML=`<div class="empty">${tab==='review'
+      ?`<h3>nothing to review</h3>No new adverts waiting. The sourcing agent adds proposals each morning, picked using your <a data-tab="profile">profile</a>. Keep it up to date so it knows what to look for.`
+      :`<h3>pipeline is empty</h3>Jobs you say <b>Y</b> to appear here and move through approved → preparing → ready → submitted → reply.`}</div>`;
+    V.querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
+    return;
+  }
+  const j=JOBS.find(x=>x.id===sel);
+  V.innerHTML=`<div id="queue">${queueHTML(list)}</div><div id="ad">${adHTML(j)}</div><div id="cv">${cvHTML(j)}</div><div id="dec">${decHTML(j)}</div>`;
+  wire(j);
+}
+
+function queueHTML(list){
+  let out='',g='';
+  for(const j of list){
+    if(tab==='pipeline'&&j.status!==g){g=j.status;out+=`<div class="grp">${esc(STATUS[g])}</div>`}
+    out+=`<div class="q ${j.id===sel?'sel':''}" data-id="${esc(j.id)}"><b>${esc(j.title)}</b>`+
+      `<span class="meta">${j.fit_score!=null?`<span class="fit" style="background:${fitColor(j.fit_score)}">${j.fit_score}</span> `:''}${esc(j.company)}</span></div>`;
+  }
+  return out;
+}
+
+function adHTML(j){
+  const url=safeUrl(j.url);
+  const bits=[j.location,j.remote,j.salary].filter(Boolean).map(esc).join(' · ');
+  const dates=[j.posted_on&&'posted '+esc(j.posted_on),j.deadline&&'<span class="warn">closes '+esc(j.deadline)+'</span>',j.source&&'via '+esc(j.source)].filter(Boolean).join(' · ');
+  return `<div class="title">${esc(j.title)}</div><div class="sub"><b style="color:#333">${esc(j.company)}</b> · ${bits}<br>${dates}</div>`+
+    (url?`<a href="${url}" target="_blank" rel="noopener noreferrer">open original advert ↗</a>`:'')+
+    ((j.fit_reasons||[]).length?`<div class="lbl">why it was picked</div><div class="reasons">${j.fit_reasons.map(r=>`<div class="${r.ok?'ok':'warn'}">${r.ok?'✓':'!'} ${esc(r.text)}</div>`).join('')}</div>`:'')+
+    `<div class="lbl">advert</div><div class="box desc">${esc(j.description||'(no description)')}</div>`;
+}
+
+function cvHTML(j){
+  const ch=j.cv_changes||[],qs=j.questions||[],locked=!['proposed','approved'].includes(j.status);
+  return `<h3>suggested CV changes</h3>`+
+    (ch.length?ch.map((c,i)=>`<div class="chg ${c.keep===false?'drop':''}"><div class="sec">${esc(c.section)}</div>`+
+      (c.before?`<div class="before">${esc(c.before)}</div>`:'')+`<div class="after">${esc(c.after)}</div>`+
+      (c.why?`<div class="why">${esc(c.why)}</div>`:'')+
+      (locked?'':`<div class="act"><a data-keep="${i}" class="${c.keep!==false?'on':''}">✓ keep</a><a data-drop="${i}" class="${c.keep===false?'on':''}">× drop</a></div>`)+`</div>`).join('')
+      :`<div class="dim">No changes suggested: your base CV already fits.</div>`)+
+    (qs.length?`<div class="lbl" style="margin-top:16px">questions</div>`+qs.map((q,i)=>
+      `<div class="qa" data-qi="${i}"><div class="qt"><span class="tag ${q.kind==='background'?'bg':'app'}">${q.kind==='background'?'about you':'application'}</span>${esc(q.q)}${q.required?' <span class="warn">*</span>':''}</div>`+
+      `<textarea rows="2" data-ans="${i}" ${locked?'disabled':''} placeholder="${q.kind==='background'?'your answer is saved to your profile and reused for future CVs':'goes into the application form'}">${esc(q.answer||'')}</textarea></div>`).join(''):'')+
+    `<div class="lbl" style="margin-top:16px">cover letter</div><textarea id="cl" rows="14" ${locked?'disabled':''}>${esc(j.cover_letter||'')}</textarea>`;
+}
+
+function decHTML(j){
+  const ch=j.cv_changes||[],qs=j.questions||[];
+  const kept=ch.filter(c=>c.keep!==false).length,ans=qs.filter(q=>(q.answer||'').trim()).length,req=qs.filter(q=>q.required&&!(q.answer||'').trim()).length;
+  const head=`<div class="dim">fit</div><div class="big" style="color:${fitColor(j.fit_score??0)}">${j.fit_score??'–'}</div>`;
+  const evs=(j.events||[]).slice().reverse().map(e=>`<div class="ev"><i>${ago(e.at)} · ${esc(e.who)}</i><br>${esc(e.text)}</div>`).join('');
+  if(j.status==='proposed')return head+
+    `<div class="chk" style="margin-top:10px"><div>CV changes kept: ${kept}/${ch.length}</div><div>questions answered: ${ans}/${qs.length}</div>${req?`<div class="warn">${req} required still empty</div>`:''}</div>`+
+    `<div class="yn"><a class="y" id="yes">Y apply</a><a id="no">N skip</a></div><div id="dmsg"></div>`+
+    `<div class="keys">keys: y apply · n skip · j/k next/prev · o open advert${lastDecision?'<br><a id="undo" class="dim" style="font-weight:400">undo last decision</a>':''}</div>`+
+    (evs?`<div class="lbl" style="margin-top:16px">history</div>${evs}`:'');
+  const pk=j.packet||{},purl=safeUrl(pk.apply_url);
+  return head+`<div class="lbl">status</div><select id="st">${Object.keys(STATUS).map(s=>`<option value="${s}" ${s===j.status?'selected':''}>${STATUS[s]}</option>`).join('')}</select>`+
+    (j.status==='ready'||pk.cv_text?`<div class="lbl">application packet</div><div class="packet">`+
+      (purl?`<a href="${purl}" target="_blank" rel="noopener noreferrer">open application form ↗</a>`:'')+
+      (pk.cv_text?`<a data-copy="cv">copy tailored CV</a>`:'')+
+      `<a data-copy="cl">copy cover letter</a>`+
+      (pk.form_answers?`<a data-copy="fa">copy form answers</a>`:'')+
+      (pk.notes?`<div class="dim" style="margin-top:4px">${esc(pk.notes)}</div>`:'')+`</div>`:'')+
+    (j.reply_summary?`<div class="lbl">latest reply ${j.last_reply_at?'· '+ago(j.last_reply_at):''}</div><div class="box">${esc(j.reply_summary)}</div>`:'')+
+    `<div id="dmsg"></div>`+(evs?`<div class="lbl" style="margin-top:16px">history</div>${evs}`:'');
+}
+
+/* =====================================================================
+   INTERACTION
+   ===================================================================== */
+function wire(j){
+  const V=$('view');
+  V.querySelectorAll('.q').forEach(q=>q.onclick=()=>{sel=q.dataset.id;render()});
+  V.querySelectorAll('[data-keep],[data-drop]').forEach(a=>a.onclick=()=>{
+    const i=+(a.dataset.keep??a.dataset.drop),ch=j.cv_changes.map(c=>({...c}));
+    ch[i].keep=a.dataset.keep!==undefined;api.job(j,{cv_changes:ch});render()});
+  V.querySelectorAll('[data-ans]').forEach(t=>t.onchange=()=>{
+    const i=+t.dataset.ans,qs=j.questions.map(q=>({...q}));qs[i].answer=t.value.trim();
+    api.job(j,{questions:qs});
+    if(qs[i].kind==='background'&&qs[i].answer)rememberFact(qs[i].q,qs[i].answer,j.company);
+    $('dec').innerHTML=decHTML(j);wireDec(j)});
+  const cl=$('cl');if(cl)cl.onchange=()=>api.job(j,{cover_letter:cl.value});
+  wireDec(j);
+}
+function wireDec(j){
+  const y=$('yes'),n=$('no'),u=$('undo'),st=$('st');
+  if(y)y.onclick=()=>decide(j,true);
+  if(n)n.onclick=()=>decide(j,false);
+  if(u)u.onclick=undo;
+  if(st)st.onchange=()=>{const s=st.value;api.job(j,{status:s,events:ev(j,'status → '+STATUS[s]),...(s==='submitted'&&!j.submitted_at?{submitted_at:now()}:{})});render()};
+  document.querySelectorAll('[data-copy]').forEach(a=>a.onclick=async()=>{
+    const pk=j.packet||{},t={cv:pk.cv_text,cl:pk.cover_letter||j.cover_letter,fa:typeof pk.form_answers==='string'?pk.form_answers:JSON.stringify(pk.form_answers,null,2)}[a.dataset.copy];
+    try{await navigator.clipboard.writeText(t||'');$('dmsg').textContent='copied'}catch{$('dmsg').textContent='could not copy'}});
+}
+async function decide(j,yes){
+  // flush whatever is being typed so it is not lost on re-render
+  document.activeElement?.dispatchEvent?.(new Event('change'));
+  if(yes){
+    const miss=(j.questions||[]).map((q,i)=>q.required&&!(q.answer||'').trim()?i:-1).filter(i=>i>=0);
+    if(miss.length){$('dmsg').textContent='answer the required question'+(miss.length>1?'s':'')+' first';
+      miss.forEach(i=>document.querySelector(`[data-qi="${i}"]`)?.classList.add('missing'));
+      document.querySelector(`[data-ans="${miss[0]}"]`)?.focus();return}
+  }
+  const list=review(),idx=list.indexOf(j);
+  lastDecision={id:j.id,prev:{status:j.status,decided_at:j.decided_at,events:j.events}};
+  const ch=(j.cv_changes||[]).map(c=>({...c,keep:c.keep!==false}));   // unreviewed changes count as kept
+  await api.job(j,{status:yes?'approved':'skipped',decided_at:now(),cv_changes:ch,events:ev(j,yes?'Y: apply':'N: skipped')});
+  const rest=review();sel=(rest[idx]||rest[idx-1]||{}).id||null;render();
+}
+async function undo(){
+  if(!lastDecision)return;const j=JOBS.find(x=>x.id===lastDecision.id);
+  if(j&&['approved','skipped'].includes(j.status)){await api.job(j,lastDecision.prev);sel=j.id}
+  lastDecision=null;tab='review';render();
+}
+function rememberFact(q,a,from){
+  const facts=(PROFILE.facts||[]).filter(f=>f.q!==q);
+  facts.unshift({q,a,from,at:now()});api.profile({facts});
+}
+document.addEventListener('keydown',e=>{
+  if(tab!=='review'||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey||$('auth').style.display==='block')return;
+  const list=review(),i=list.findIndex(j=>j.id===sel),j=list[i];if(!j)return;
+  const k=e.key.toLowerCase();
+  if(k==='y'){e.preventDefault();decide(j,true)}       // preventDefault: focus may jump to an answer box
+  else if(k==='n'){e.preventDefault();decide(j,false)}
+  else if(k==='j'||k==='arrowdown'){sel=(list[i+1]||j).id;render();e.preventDefault()}
+  else if(k==='k'||k==='arrowup'){sel=(list[i-1]||j).id;render();e.preventDefault()}
+  else if(k==='o'&&safeUrl(j.url))window.open(j.url,'_blank','noopener');
+});
+
+/* =====================================================================
+   PROFILE — what the sourcing agent filters on, plus your base CV
+   ===================================================================== */
+const PREFS=[
+  ['apply_email','email for applications','the address employers reply to; the inbox agent watches this one'],
+  ['titles','roles you want','e.g. product operations, programme manager'],
+  ['locations','locations','cities or regions, comma separated'],
+  ['remote','remote / hybrid / on-site','e.g. remote or hybrid only'],
+  ['salary_min','minimum salary','with currency, e.g. 90,000 AUD'],
+  ['must_have','must haves','e.g. visa sponsorship not needed, 4-day week ok'],
+  ['avoid','deal-breakers','industries, companies or keywords to skip'],
+  ['notes','anything else the agent should know','career story, what you want next'],
+];
+function renderProfile(){
+  const V=$('view');V.className='full';const p=PROFILE.prefs||{};
+  V.innerHTML=`<div class="pf"><div><h3>what to look for</h3>`+
+    PREFS.map(([k,l,h])=>`<div class="lbl">${l}</div>${k==='notes'?`<textarea rows="4" data-pref="${k}" placeholder="${h}">${esc(p[k]||'')}</textarea>`:`<input type="text" data-pref="${k}" placeholder="${h}" value="${esc(p[k]||'')}">`}`).join('')+
+    `<div class="lbl" style="margin-top:22px">facts from your answers (${(PROFILE.facts||[]).length})</div>`+
+    ((PROFILE.facts||[]).length?PROFILE.facts.map((f,i)=>`<div class="fact"><span class="dim">${esc(f.q)}</span><b>${esc(f.a)}</b><a class="dim" data-forget="${i}" style="font-weight:400">forget</a></div>`).join('')
+      :`<div class="dim">Answers to "about you" questions collect here, so agents never ask twice.</div>`)+
+    `</div><div><h3>base CV</h3><div class="hint" style="margin-bottom:6px">Paste your current CV as plain text. Agents tailor a copy per job; this version stays as you wrote it.</div>`+
+    `<textarea id="basecv" rows="40">${esc(PROFILE.base_cv||'')}</textarea></div></div>`;
+  V.querySelectorAll('[data-pref]').forEach(i=>i.onchange=()=>api.profile({prefs:{...PROFILE.prefs,[i.dataset.pref]:i.value.trim()}}));
+  $('basecv').onchange=e=>api.profile({base_cv:e.target.value});
+  V.querySelectorAll('[data-forget]').forEach(a=>a.onclick=()=>{const f=[...PROFILE.facts];f.splice(+a.dataset.forget,1);api.profile({facts:f});renderProfile()});
+}
+
+/* =====================================================================
+   AUTH GATE — same Supabase account as the journal
+   ===================================================================== */
+const AU=$('auth'),EM=$('em'),PW=$('pw'),AM=$('amsg');let amode='in';
+function msg(t,ok){AM.textContent=t||'';AM.className=ok?'ok':''}
+function showAuth(m,text){
+  amode=m;AU.style.display='block';msg(text||'');PW.value='';
+  $('go').textContent=m==='up'?'create account':'sign in';$('mode').textContent=m==='up'?'I have an account':'create account';
+  $('asub').textContent=m==='up'?'create your account':'jobs · sign in';
+  if(m==='setup'){EM.style.display=PW.style.display='none';$('go').style.display=$('mode').style.display='none';
+    msg(text||'Not connected yet. Fill in config.js with your Supabase project URL and publishable key.')}
+  setTimeout(()=>EM.focus(),30);
+}
+async function submit(){
+  const email=EM.value.trim(),pw=PW.value;msg('');
+  if(!email){msg('enter your email');return}if(pw.length<8){msg('password must be at least 8 characters');return}
+  msg('…',true);
+  try{
+    if(amode==='in'){const{data,error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await enter(data.user)}
+    else{const{data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
+      if(data.session)await enter(data.user);else{showAuth('in');msg('Check your email to confirm the account, then sign in.',true)}}
+  }catch(err){msg(err.message||'something went wrong')}
+}
+$('go').onclick=submit;[EM,PW].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
+$('mode').onclick=()=>showAuth(amode==='up'?'in':'up');
+async function enter(u){
+  user=u;
+  try{await api.load()}catch(err){
+    const missing=/does not exist|schema cache|PGRST205|42P01/i.test((err.code||'')+' '+(err.message||''));
+    showAuth('in',missing?'Signed in, but the jobs tables are missing. Run jobs-schema.sql in the Supabase SQL editor, then reload.':'Could not load: '+err.message);return}
+  AU.style.display='none';render();
+}
+async function signOut(){await sb.auth.signOut();user=null;JOBS=[];PROFILE=null;showAuth('in')}
+async function boot(){
+  if(DEMO){$('demo').style.display='block';await api.load();render();return}
+  if(!window.SUPABASE_URL||!window.SUPABASE_KEY||!window.supabase){showAuth('setup');return}
+  sb=supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY);
+  const{data:{session}}=await sb.auth.getSession();
+  session?await enter(session.user):showAuth('in');
+}
+
+/* =====================================================================
+   DEMO DATA — fictional companies, for trying the flow
+   ===================================================================== */
+function sampleProfile(){return{prefs:{apply_email:'you@example.com',titles:'product operations, programme manager',locations:'Melbourne, remote AU',remote:'remote or hybrid',salary_min:'130,000 AUD',must_have:'flexible hours',avoid:'gambling, defence',notes:''},base_cv:'(your CV goes here)',facts:[]}}
+function sampleJobs(){
+  const t=h=>new Date(Date.now()-h*36e5).toISOString();
+  return[
+  {id:'d1',status:'proposed',title:'Product Operations Lead',company:'Fernhollow Labs',location:'Melbourne',remote:'hybrid',salary:'$140–155k + super',posted_on:'2026-11-26',deadline:'2026-12-12',source:'job board',url:'https://example.com/jobs/1',created_at:t(2),
+   fit_score:88,fit_reasons:[{ok:true,text:'title matches "product operations"'},{ok:true,text:'hybrid, Melbourne'},{ok:true,text:'salary above your minimum'},{ok:false,text:'asks for SQL: not on your CV yet'}],
+   description:'Fernhollow Labs builds scheduling tools for community clinics.\n\nYou will:\n• own the release process across three product squads\n• set up the metrics we run the business on\n• work with support to turn feedback into roadmap input\n\nYou have:\n• 5+ years in product or business operations\n• comfort with SQL or similar\n• calm under competing priorities',
+   cv_changes:[{section:'summary',before:'Operations manager with 7 years in logistics.',after:'Operations lead with 7 years running cross-team delivery, now focused on product operations.',why:'Mirrors the advert wording and moves you toward product.',keep:null},
+     {section:'experience · Tidewater Freight',before:'Managed weekly reporting.',after:'Built the weekly KPI pack used by 3 leadership teams; cut reporting time from 2 days to 3 hours.',why:'They want someone who sets up metrics. Numbers are placeholders: check them.',keep:null},
+     {section:'skills',before:'',after:'SQL (intermediate)',why:'Only keep if true. See question below.',keep:null}],
+   questions:[{id:'q1',kind:'background',q:'Have you used SQL at work? Roughly how, and how comfortable are you?',required:false,answer:''},
+     {id:'q2',kind:'application',q:'Notice period?',required:true,answer:''}],
+   cover_letter:'Dear Fernhollow team,\n\nI have spent seven years keeping complicated delivery on track, most recently building the reporting that three leadership teams run on. Product operations is where I want to put that next, and a team building tools for community clinics is the kind of work I want to be part of.\n\n…\n\nKind regards,\n[your name]',events:[{at:t(2),who:'agent',text:'found and scored (88)'}]},
+  {id:'d2',status:'proposed',title:'Programme Manager, Digital Services',company:'Copperleaf Health',location:'remote (AU)',remote:'remote',salary:'$135k',posted_on:'2026-11-25',source:'company site',url:'https://example.com/jobs/2',created_at:t(3),
+   fit_score:74,fit_reasons:[{ok:true,text:'fully remote'},{ok:true,text:'programme management'},{ok:false,text:'healthcare experience "preferred"'}],
+   description:'Lead a programme of four digital projects moving patient services online. Stakeholder-heavy role reporting to the COO.',
+   cv_changes:[{section:'summary',before:'Operations manager with 7 years in logistics.',after:'Programme and operations manager who has delivered multi-team change in regulated environments.',why:'Frames logistics compliance as regulated-industry experience.',keep:null}],
+   questions:[{id:'q1',kind:'application',q:'Do you have the right to work in Australia?',required:true,answer:''}],
+   cover_letter:'Dear Hiring Manager,\n\n…',events:[{at:t(3),who:'agent',text:'found and scored (74)'}]},
+  {id:'d3',status:'proposed',title:'Operations Analyst',company:'Brightmoss Studio',location:'Melbourne',remote:'on-site',salary:'$105k',posted_on:'2026-11-27',source:'job board',url:'https://example.com/jobs/3',created_at:t(1),
+   fit_score:52,fit_reasons:[{ok:false,text:'salary below your minimum'},{ok:false,text:'on-site 5 days'},{ok:true,text:'operations work'}],
+   description:'Analyst role supporting the studio\'s finance and ops team.',cv_changes:[],questions:[],cover_letter:'',events:[{at:t(1),who:'agent',text:'found and scored (52)'}]},
+  {id:'d4',status:'ready',title:'Delivery Manager',company:'Tidewater Transit Co-op',location:'Geelong',remote:'hybrid',salary:'$138k',url:'https://example.com/jobs/4',created_at:t(30),
+   fit_score:81,fit_reasons:[],description:'Delivery manager for the co-op\'s ticketing replacement.',cv_changes:[],questions:[],cover_letter:'Dear Tidewater…',
+   packet:{apply_url:'https://example.com/apply/4',cv_text:'(tailored CV text)',form_answers:{notice:'4 weeks',right_to_work:'yes'},notes:'Form has a CAPTCHA, so the last click is yours.'},
+   events:[{at:t(28),who:'you',text:'Y: apply'},{at:t(20),who:'agent',text:'CV tailored, form answers drafted'},{at:t(19),who:'agent',text:'status → ready to submit'}]},
+  {id:'d5',status:'submitted',title:'Operations Manager',company:'Larkspur Goods',location:'remote',remote:'remote',url:'https://example.com/jobs/5',created_at:t(120),submitted_at:t(96),
+   fit_score:77,fit_reasons:[],description:'',cv_changes:[],questions:[],cover_letter:'',packet:{},
+   reply_summary:'Automatic acknowledgement: "we review applications within two weeks".',last_reply_at:t(90),
+   events:[{at:t(96),who:'you',text:'status → submitted'},{at:t(90),who:'agent',text:'reply found in inbox: acknowledgement'}]},
+  ];
+}
+boot();
+</script>
+</body>
+</html>
