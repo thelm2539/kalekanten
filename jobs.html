@@ -335,11 +335,36 @@ function renderProfile(){
     `<div class="lbl" style="margin-top:22px">facts from your answers (${(PROFILE.facts||[]).length})</div>`+
     ((PROFILE.facts||[]).length?PROFILE.facts.map((f,i)=>`<div class="fact"><span class="dim">${esc(f.q)}</span><b>${esc(f.a)}</b><a class="dim" data-forget="${i}" style="font-weight:400">forget</a></div>`).join('')
       :`<div class="dim">Answers to "about you" questions collect here, so agents never ask twice.</div>`)+
+    `<div class="lbl" style="margin-top:22px">agent access</div><div id="agent"></div>`+
     `</div><div><h3>base CV</h3><div class="hint" style="margin-bottom:6px">Paste your current CV as plain text. Agents tailor a copy per job; this version stays as you wrote it.</div>`+
     `<textarea id="basecv" rows="40">${esc(PROFILE.base_cv||'')}</textarea></div></div>`;
   V.querySelectorAll('[data-pref]').forEach(i=>i.onchange=()=>api.profile({prefs:{...PROFILE.prefs,[i.dataset.pref]:i.value.trim()}}));
   $('basecv').onchange=e=>api.profile({base_cv:e.target.value});
   V.querySelectorAll('[data-forget]').forEach(a=>a.onclick=()=>{const f=[...PROFILE.facts];f.splice(+a.dataset.forget,1);api.profile({facts:f});renderProfile()});
+  renderAgent();
+}
+
+/* Agent token: made here, shown once, only its SHA-256 hash is stored (see jobs-agent.sql). */
+async function renderAgent(fresh){
+  const A=$('agent');if(!A)return;
+  let row=null;
+  if(!DEMO){const{data,error}=await sb.from('job_agent_tokens').select('created_at,last_used_at').maybeSingle();
+    if(error){A.innerHTML=`<div class="dim">Not set up yet: run jobs-agent.sql in the Supabase SQL editor, then reload.</div>`;return}row=data}
+  A.innerHTML=(fresh?`<div class="box" style="margin-bottom:6px"><b>Copy this now, it is only shown once.</b><br>`+
+      `<code style="word-break:break-all">${esc(fresh)}</code><br><a id="tokcopy">copy for agents/.env</a> <span id="tokmsg" class="dim"></span></div>`:'')+
+    `<div class="dim">${row?`token made ${ago(row.created_at)}${row.last_used_at?' · last used by an agent '+ago(row.last_used_at):' · not used yet'}`
+      :'No token yet. The sourcing agent on your Mac needs one to read this profile and add proposals.'}</div>`+
+    `<a id="tokmake" style="font-weight:400">${row?'make a new token (the old one stops working)':'make agent token'}</a>`;
+  $('tokmake').onclick=async()=>{
+    if(row&&!confirm('Replace the agent token? Agents using the old one will stop working until you update agents/.env.'))return;
+    const b=crypto.getRandomValues(new Uint8Array(32)),tok='kk_agent_'+[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(tok)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    if(!DEMO){const{error}=await sb.from('job_agent_tokens').upsert({user_id:user.id,token_hash:h,created_at:now(),last_used_at:null});
+      if(error){status('not saved: '+error.message);return}}
+    renderAgent(tok);
+  };
+  const c=$('tokcopy');if(c)c.onclick=async()=>{
+    try{await navigator.clipboard.writeText('KK_AGENT_TOKEN='+fresh+'\n');$('tokmsg').textContent='copied'}catch{$('tokmsg').textContent='could not copy: select the text instead'}};
 }
 
 /* =====================================================================
