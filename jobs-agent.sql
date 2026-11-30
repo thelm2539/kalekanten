@@ -4,9 +4,17 @@
 -- How it works
 --   jobs.html (profile tab → "agent access") makes a random token, shows it to you once,
 --   and stores only its SHA-256 hash here. The agents on your Mac send the token to the
---   two functions below. Those functions can do exactly two things for that one user:
---   read the profile, and add new job proposals (status 'proposed'). Nothing else.
+--   functions below. They can only act for that one user, and only do this:
+--     agent_get_profile  read the profile + which adverts are already known
+--     agent_add_jobs     add new proposals (status 'proposed')
+--     agent_list_jobs    read jobs that are proposed / approved / preparing / ready
+--     agent_update_job   narrow updates: how-to-apply info; questions on proposals (your answers are kept);
+--                        approved → preparing → ready with the application packet; ready → submitted
 --   No service_role key is needed anywhere. Make a new token in the page to revoke the old one.
+
+-- how-to-apply snapshot, written by the sourcing agent after it reads the real application page:
+-- {method, apply_url, needs_account, minutes, checked: 'form'|'advert'|'not_seen', checked_at, steps:[text], fields:[{label, required, type}], notes}
+alter table public.jobs add column if not exists apply_info jsonb not null default '{}'::jsonb;
 
 create table if not exists public.job_agent_tokens (
   user_id      uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -59,12 +67,12 @@ begin
   if jsonb_array_length(p_jobs) > 25 then raise exception 'at most 25 jobs per call'; end if;
   insert into public.jobs (user_id, status, source, url, title, company, location, remote, salary,
                            posted_on, deadline, description, fit_score, fit_reasons, cv_changes,
-                           cover_letter, questions, events)
+                           cover_letter, questions, apply_info, events)
   select uid, 'proposed', j->>'source', j->>'url', j->>'title', j->>'company', j->>'location', j->>'remote', j->>'salary',
          nullif(j->>'posted_on','')::date, nullif(j->>'deadline','')::date, j->>'description',
          nullif(j->>'fit_score','')::int,
          coalesce(j->'fit_reasons', '[]'::jsonb), coalesce(j->'cv_changes', '[]'::jsonb),
-         j->>'cover_letter', coalesce(j->'questions', '[]'::jsonb),
+         j->>'cover_letter', coalesce(j->'questions', '[]'::jsonb), coalesce(j->'apply_info', '{}'::jsonb),
          jsonb_build_array(jsonb_build_object('at', now(), 'who', 'agent',
            'text', 'found and scored (' || coalesce(j->>'fit_score', '?') || ')'))
     from jsonb_array_elements(p_jobs) j
@@ -74,7 +82,71 @@ begin
   return n;
 end $$;
 
-revoke all on function public.agent_get_profile(text)      from public;
-revoke all on function public.agent_add_jobs(text, jsonb)  from public;
-grant execute on function public.agent_get_profile(text)     to anon, authenticated;
-grant execute on function public.agent_add_jobs(text, jsonb) to anon, authenticated;
+-- 3. read jobs in the stages agents work on
+create or replace function public.agent_list_jobs(p_token text, p_status text[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := public.job_agent_user(p_token);
+begin
+  if not (p_status <@ array['proposed','approved','preparing','ready']) then
+    raise exception 'agents may only list proposed, approved, preparing or ready jobs';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', id, 'status', status, 'url', url, 'title', title, 'company', company, 'location', location,
+      'description', description, 'cv_changes', cv_changes, 'cover_letter', cover_letter,
+      'questions', questions, 'apply_info', apply_info, 'packet', packet, 'decided_at', decided_at)
+      order by decided_at nulls last, created_at)
+    from public.jobs where user_id = uid and status = any (p_status)), '[]'::jsonb);
+end $$;
+
+-- 4. narrow updates. p_patch keys allowed: apply_info, questions, status, packet, event (text added to history)
+create or replace function public.agent_update_job(p_token text, p_id uuid, p_patch jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := public.job_agent_user(p_token); cur text; nxt text := p_patch->>'status';
+begin
+  select status into cur from public.jobs where id = p_id and user_id = uid for update;
+  if cur is null then raise exception 'job not found'; end if;
+  if exists (select 1 from jsonb_object_keys(p_patch) k where k not in ('apply_info','questions','status','packet','event')) then
+    raise exception 'allowed keys: apply_info, questions, status, packet, event';
+  end if;
+  if p_patch ? 'apply_info' and cur not in ('proposed','approved','preparing','ready') then
+    raise exception 'apply_info can only change before submission'; end if;
+  if p_patch ? 'questions' and cur <> 'proposed' then
+    raise exception 'questions can only change while the job is a proposal'; end if;
+  if p_patch ? 'packet' and cur not in ('approved','preparing') then
+    raise exception 'packet can only be written while approved or preparing'; end if;
+  if nxt is not null and not ((cur in ('approved','preparing') and nxt in ('preparing','ready'))
+                              or (cur = 'ready' and nxt = 'submitted')) then
+    raise exception 'agents cannot move a job from % to %', cur, nxt; end if;
+
+  update public.jobs t set
+    apply_info   = coalesce(p_patch->'apply_info', t.apply_info) ||
+                   case when p_patch ? 'apply_info' then jsonb_build_object('checked_at', now()) else '{}'::jsonb end,
+    -- new question list, but any answer you already typed is kept (matched on id), and answered
+    -- questions the agent left out are kept too
+    questions    = case when p_patch ? 'questions' then
+                     coalesce((select jsonb_agg(case when coalesce(o->>'answer','') <> '' then n || jsonb_build_object('answer', o->>'answer') else n end)
+                                 from jsonb_array_elements(p_patch->'questions') n
+                                 left join lateral (select o from jsonb_array_elements(t.questions) o where o->>'id' = n->>'id' limit 1) x on true), '[]'::jsonb)
+                     || coalesce((select jsonb_agg(o) from jsonb_array_elements(t.questions) o
+                                   where coalesce(o->>'answer','') <> ''
+                                     and not exists (select 1 from jsonb_array_elements(p_patch->'questions') n where n->>'id' = o->>'id')), '[]'::jsonb)
+                   else t.questions end,
+    packet       = coalesce(p_patch->'packet', t.packet),
+    status       = coalesce(nxt, t.status),
+    submitted_at = case when nxt = 'submitted' then now() else t.submitted_at end,
+    events       = t.events || case
+                     when p_patch ? 'event' then jsonb_build_array(jsonb_build_object('at', now(), 'who', 'agent', 'text', p_patch->>'event'))
+                     when nxt is not null then jsonb_build_array(jsonb_build_object('at', now(), 'who', 'agent', 'text', 'status → ' || nxt))
+                     else '[]'::jsonb end
+  where t.id = p_id;
+  return coalesce(nxt, cur);
+end $$;
+
+revoke all on function public.agent_get_profile(text)             from public;
+revoke all on function public.agent_add_jobs(text, jsonb)         from public;
+revoke all on function public.agent_list_jobs(text, text[])       from public;
+revoke all on function public.agent_update_job(text, uuid, jsonb) from public;
+grant execute on function public.agent_get_profile(text)             to anon, authenticated;
+grant execute on function public.agent_add_jobs(text, jsonb)         to anon, authenticated;
+grant execute on function public.agent_list_jobs(text, text[])       to anon, authenticated;
+grant execute on function public.agent_update_job(text, uuid, jsonb) to anon, authenticated;

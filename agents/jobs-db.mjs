@@ -3,6 +3,9 @@
 //
 //   node agents/jobs-db.mjs profile            → prints {prefs, base_cv, facts, known:[{url,title,company,status}]}
 //   node agents/jobs-db.mjs add <file.json>    → adds an array of job proposals, prints how many were new
+//   node agents/jobs-db.mjs list <status,…>    → prints jobs in those stages (proposed, approved, preparing, ready)
+//   node agents/jobs-db.mjs update <id> <file.json>
+//                                              → applies a patch {apply_info?, questions?, status?, packet?, event?}
 //
 // Needs agents/.env containing one line:  KK_AGENT_TOKEN=kk_agent_…
 // (make it in jobs.html → profile → agent access). The project URL and the public
@@ -47,6 +50,15 @@ if (cmd === 'profile') {
   if (bad.length) die(`${bad.length} job(s) missing url/title/company: ${bad.map(j => j.title || j.url).join(', ')}`);
   const added = await rpc('agent_add_jobs', { p_jobs: jobs });
   console.log(`added ${added} of ${jobs.length} (${jobs.length - added} already known)`);
+} else if (cmd === 'list') {
+  if (!file) die('usage: list proposed,approved,…');
+  console.log(JSON.stringify(await rpc('agent_list_jobs', { p_status: file.split(',').map(s => s.trim()) }), null, 2));
+} else if (cmd === 'update') {
+  const [, id, pfile] = process.argv.slice(2);
+  if (!id || !pfile) die('usage: update <job id> <patch.json>');
+  let patch;
+  try { patch = JSON.parse(readFileSync(pfile, 'utf8')); } catch (e) { die('could not read ' + pfile + ': ' + e.message); }
+  console.log('status now: ' + await rpc('agent_update_job', { p_id: id, p_patch: patch }));
 } else {
-  die('usage: node agents/jobs-db.mjs profile | add <file.json>');
+  die('usage: node agents/jobs-db.mjs profile | add <file.json> | list <statuses> | update <id> <patch.json>');
 }

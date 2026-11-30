@@ -42,6 +42,9 @@ h3{font:italic 15px/20px "Courier New",monospace;letter-spacing:-.5px;color:#111
 .sub{color:#666;margin:2px 0 8px}
 .reasons div{padding-left:14px;text-indent:-14px}
 .ok{color:#2f7d4f}.warn{color:#aa002c}
+.apply ol{margin:6px 0 0;padding-left:16px}
+.apply .fld{padding-left:10px;text-indent:-10px;color:#444}
+.apply .fld:before{content:"– ";color:#bbb}
 .desc{white-space:pre-wrap;max-height:360px;overflow:auto;color:#444;font-size:10px;line-height:15px}
 
 /* cv changes */
@@ -213,8 +216,29 @@ function adHTML(j){
   const dates=[j.posted_on&&'posted '+esc(j.posted_on),j.deadline&&'<span class="warn">closes '+esc(j.deadline)+'</span>',j.source&&'via '+esc(j.source)].filter(Boolean).join(' · ');
   return `<div class="title">${esc(j.title)}</div><div class="sub"><b style="color:#333">${esc(j.company)}</b> · ${bits}<br>${dates}</div>`+
     (url?`<a href="${url}" target="_blank" rel="noopener noreferrer">open original advert ↗</a>`:'')+
+    applyHTML(j.apply_info)+
     ((j.fit_reasons||[]).length?`<div class="lbl">why it was picked</div><div class="reasons">${j.fit_reasons.map(r=>`<div class="${r.ok?'ok':'warn'}">${r.ok?'✓':'!'} ${esc(r.text)}</div>`).join('')}</div>`:'')+
     `<div class="lbl">advert</div><div class="box desc">${esc(j.description||'(no description)')}</div>`;
+}
+
+/* how-to-apply snapshot: what the agent actually saw on the application page */
+function applyHTML(a){
+  a=a||{};
+  if(!a.checked)return `<div class="lbl">how to apply</div><div class="dim">Not checked yet: the agent hasn't opened the application page for this job.</div>`;
+  const au=safeUrl(a.apply_url);
+  const head=[a.method&&`<b style="color:#111">${esc(a.method)}</b>`,
+    a.needs_account===true?'<span class="warn">needs an account</span>':a.needs_account===false?'no account needed':'',
+    a.minutes?'about '+esc(a.minutes)+' min':''].filter(Boolean).join(' · ');
+  const seen={form:'read from the application form',advert:'from the advert only: form not visible',not_seen:'could not see the application page'}[a.checked]||'';
+  const f=a.fields||[];
+  return `<div class="lbl">how to apply</div><div class="box apply">`+
+    `<div>${head}</div><div class="${a.checked==='form'?'ok':'warn'}" style="font-size:9px">${esc(seen)}${a.checked_at?' · '+ago(a.checked_at):''}</div>`+
+    ((a.steps||[]).length?`<ol>${a.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'')+
+    (f.length?`<div style="font-weight:700;color:#111;margin-top:6px">the form asks (${f.length})</div>`+
+      f.map(x=>`<div class="fld">${esc(x.label)}${x.required?' <span class="warn">*</span>':''}${x.type?` <span class="dim">· ${esc(x.type)}</span>`:''}</div>`).join(''):'')+
+    (a.notes?`<div class="dim" style="margin-top:6px">${esc(a.notes)}</div>`:'')+
+    (au?`<a href="${au}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px">open application page ↗</a>`:'')+
+    `</div>`;
 }
 
 function cvHTML(j){
@@ -226,7 +250,7 @@ function cvHTML(j){
       (locked?'':`<div class="act"><a data-keep="${i}" class="${c.keep!==false?'on':''}">✓ keep</a><a data-drop="${i}" class="${c.keep===false?'on':''}">× drop</a></div>`)+`</div>`).join('')
       :`<div class="dim">No changes suggested: your base CV already fits.</div>`)+
     (qs.length?`<div class="lbl" style="margin-top:16px">questions</div>`+qs.map((q,i)=>
-      `<div class="qa" data-qi="${i}"><div class="qt"><span class="tag ${q.kind==='background'?'bg':'app'}">${q.kind==='background'?'about you':'application'}</span>${esc(q.q)}${q.required?' <span class="warn">*</span>':''}</div>`+
+      `<div class="qa" data-qi="${i}"><div class="qt"><span class="tag ${q.kind==='background'?'bg':'app'}">${q.kind==='background'?'about you':q.seen_on==='form'?'on the form':q.seen_on==='advert'?'in the advert':'application'}</span>${esc(q.q)}${q.required?' <span class="warn">*</span>':''}</div>`+
       `<textarea rows="2" data-ans="${i}" ${locked?'disabled':''} placeholder="${q.kind==='background'?'your answer is saved to your profile and reused for future CVs':'goes into the application form'}">${esc(q.answer||'')}</textarea></div>`).join(''):'')+
     `<div class="lbl" style="margin-top:16px">cover letter</div><textarea id="cl" rows="14" ${locked?'disabled':''}>${esc(j.cover_letter||'')}</textarea>`;
 }
@@ -248,6 +272,7 @@ function decHTML(j){
       (pk.cv_text?`<a data-copy="cv">copy tailored CV</a>`:'')+
       `<a data-copy="cl">copy cover letter</a>`+
       (pk.form_answers?`<a data-copy="fa">copy form answers</a>`:'')+
+      ((pk.missing||[]).length?`<div class="warn" style="margin-top:4px">still needed from you:<br>${pk.missing.map(m=>'– '+esc(m)).join('<br>')}</div>`:'')+
       (pk.notes?`<div class="dim" style="margin-top:4px">${esc(pk.notes)}</div>`:'')+`</div>`:'')+
     (j.reply_summary?`<div class="lbl">latest reply ${j.last_reply_at?'· '+ago(j.last_reply_at):''}</div><div class="box">${esc(j.reply_summary)}</div>`:'')+
     `<div id="dmsg"></div>`+(evs?`<div class="lbl" style="margin-top:16px">history</div>${evs}`:'');
@@ -422,7 +447,12 @@ function sampleJobs(){
      {section:'experience · Tidewater Freight',before:'Managed weekly reporting.',after:'Built the weekly KPI pack used by 3 leadership teams; cut reporting time from 2 days to 3 hours.',why:'They want someone who sets up metrics. Numbers are placeholders: check them.',keep:null},
      {section:'skills',before:'',after:'SQL (intermediate)',why:'Only keep if true. See question below.',keep:null}],
    questions:[{id:'q1',kind:'background',q:'Have you used SQL at work? Roughly how, and how comfortable are you?',required:false,answer:''},
-     {id:'q2',kind:'application',q:'Notice period?',required:true,answer:''}],
+     {id:'q2',kind:'application',seen_on:'form',q:'Notice period?',required:true,answer:''}],
+   apply_info:{method:'Greenhouse form',apply_url:'https://example.com/jobs/1/apply',needs_account:false,minutes:5,checked:'form',checked_at:t(2),
+     steps:['Upload CV (PDF)','Cover letter: optional upload or paste','Answer 3 short questions','Voluntary diversity survey (can skip)'],
+     fields:[{label:'First / last name, email, phone',required:true,type:'text'},{label:'Resume/CV',required:true,type:'file'},{label:'Cover letter',required:false,type:'file or text'},
+       {label:'LinkedIn profile',required:false,type:'url'},{label:'What is your notice period?',required:true,type:'text'},{label:'Are you legally able to work in Australia?',required:true,type:'yes/no'}],
+     notes:'No salary question on this form.'},
    cover_letter:'Dear Fernhollow team,\n\nI have spent seven years keeping complicated delivery on track, most recently building the reporting that three leadership teams run on. Product operations is where I want to put that next, and a team building tools for community clinics is the kind of work I want to be part of.\n\n…\n\nKind regards,\n[your name]',events:[{at:t(2),who:'agent',text:'found and scored (88)'}]},
   {id:'d2',status:'proposed',title:'Programme Manager, Digital Services',company:'Copperleaf Health',location:'remote (AU)',remote:'remote',salary:'$135k',posted_on:'2026-11-25',source:'company site',url:'https://example.com/jobs/2',created_at:t(3),
    fit_score:74,fit_reasons:[{ok:true,text:'fully remote'},{ok:true,text:'programme management'},{ok:false,text:'healthcare experience "preferred"'}],

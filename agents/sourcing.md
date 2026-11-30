@@ -18,6 +18,20 @@ This prints JSON with:
 
 If the command fails, stop and report the error. If `prefs.titles` is empty, or `base_cv` is empty, stop and report that the profile needs filling in at jobs.html → profile. Don't guess what they want.
 
+## 1b. Check how to apply for jobs already on the dashboard
+
+```bash
+node agents/jobs-db.mjs list proposed,approved
+```
+
+For each job whose `apply_info` has no `checked` value, do the "How to apply" step below for it. For **proposed** jobs, also rebuild `questions` under the rules below: keep the same `id` for a question that stays, and drop application questions that aren't on the form. Answers the owner already typed are kept automatically. Then save it. Write `{"apply_info": {…}, "questions": [...], "event": "checked application page"}` to `agents/out/patch-<id>.json` and run:
+
+```bash
+node agents/jobs-db.mjs update <id> agents/out/patch-<id>.json
+```
+
+(For approved jobs, leave out `questions`.)
+
 ## 2. Search
 
 Use web search to find adverts **posted in the last 7 days** that match `titles` (and close variants), `locations` and `remote`.
@@ -44,6 +58,7 @@ For each job, one JSON object:
 | `fit_score` | 0–100, honest. 80+ means a strong match on title, location/remote, salary and most must-haves |
 | `fit_reasons` | 3–6 items `{ok: true/false, text}`, with the gaps (`ok:false`) included, not only the positives |
 | `cv_changes` | see below |
+| `apply_info` | see "How to apply" below |
 | `questions` | see below |
 | `cover_letter` | see below |
 
@@ -55,11 +70,29 @@ Suggest 1–5 edits to `base_cv` that make it fit this advert: `{section, before
 - If the advert wants something the CV doesn't show and `facts` doesn't answer, don't add it. Ask a background question instead (below). If you do suggest an addition that depends on the answer, say so in `why` ("only keep if true").
 - If you suggest wording with a number in it, the number must come from the CV or facts. Otherwise write `[number]` and say in `why` that it needs filling in.
 
+### How to apply: read the real application page
+
+Before writing any questions, open the job's **application page** and record what is actually on it, in `apply_info`:
+
+```json
+{"method": "Ashby form", "apply_url": "https://…", "needs_account": false, "minutes": 5,
+ "checked": "form",
+ "steps": ["Upload CV (PDF)", "Cover letter: optional", "Answer 2 questions"],
+ "fields": [{"label": "exact wording of the field", "required": true, "type": "text | file | yes/no | dropdown | url | …"}],
+ "notes": "anything notable, e.g. 'no salary question', 'asks for a portfolio link', 'CAPTCHA on submit'"}
+```
+
+- Where to find the page: most ATS adverts have an apply page next to the advert. Ashby: the advert URL + `/application`. Greenhouse and Lever: the form is usually at the bottom of the advert page or one "Apply" link away. Workday, SuccessFactors and Taleo usually need an account: set `needs_account: true`, and don't sign up.
+- `checked`: `"form"` if you saw the actual form fields, `"advert"` if you only saw what the advert says about applying, `"not_seen"` if you couldn't load either. Never fill `fields` from guesswork.
+- Copy field labels **as written** (shortened if very long). Group the standard contact fields into one line ("Name, email, phone").
+- `minutes`: a rough estimate of how long it takes to fill in.
+
 ### Questions
 
-`{id: "q1", kind, q, required, answer: ""}`
-- `kind: "background"`: something about the owner that would improve this and future applications and isn't in `base_cv` or `facts` (e.g. "Have you used SQL at work?"). Check `facts` first. At most 2 per job.
-- `kind: "application"`: things the application form or advert explicitly asks (notice period, right to work, salary expectation). If `facts` already has the answer, fill `answer` with it. Mark `required: true` only when the advert or form clearly needs it.
+`{id: "q1", kind, q, required, answer: "", seen_on}`
+- `kind: "application"`: **only** questions that appear on the application form (`seen_on: "form"`) or that the advert explicitly asks applicants to address (`seen_on: "advert"`). Use the form's wording. Set `required` to match the form. If `facts` already has the answer, fill `answer` with it. **Never add an application question because you think an employer might ask it.** For example, don't ask about salary because the advert doesn't state one.
+- `kind: "background"`: something about the owner that would improve this and future applications and isn't in `base_cv` or `facts` (e.g. "Have you used SQL at work?"). Check `facts` first. At most 2 per job. No `seen_on`.
+- Ids: `q1`, `q2`, … in order.
 
 ### Cover letter
 
