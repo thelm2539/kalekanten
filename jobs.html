@@ -178,11 +178,14 @@ function render(){
     `<a data-tab="review" class="${tab==='review'?'on':''}">review (${n})</a><span class="sep">·</span>`+
     `<a data-tab="pipeline" class="${tab==='pipeline'?'on':''}">pipeline (${p})</a><span class="sep">·</span>`+
     `<a data-tab="profile" class="${tab==='profile'?'on':''}">profile</a><span class="sep">·</span>`+
+    prepHTML()+
     `<span class="dim" style="font-weight:400">${newest?'newest ad '+ago(newest):'no ads yet'}</span>`+
     (DEMO?'':`<span class="sep">·</span><span class="dim" style="font-weight:400">${esc(user?.email)}</span><a data-so class="dim">sign out</a>`)+
     `<span id="status"></span>`;
   $('ctl').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;sel=null;render()});
   const so=$('ctl').querySelector('[data-so]');if(so)so.onclick=signOut;
+  const pr=$('ctl').querySelector('[data-prep]');if(pr)pr.onclick=requestPrep;
+  watchPrep();
   if(tab==='profile')return renderProfile();
   const list=tab==='review'?review():pipeline();
   if(!list.find(j=>j.id===sel))sel=list[0]?.id||null;
@@ -198,6 +201,39 @@ function render(){
   const j=JOBS.find(x=>x.id===sel);
   V.innerHTML=`<div id="queue">${queueHTML(list)}</div><div id="ad">${adHTML(j)}</div><div id="cv">${cvHTML(j)}</div><div id="dec">${decHTML(j)}</div>`;
   wire(j);
+}
+
+/* "prepare applications now": the page only records the request; the watcher on the Mac
+   (agents/apply-watch.mjs) picks it up within a minute and runs the apply agent. */
+function prepState(){
+  const req=PROFILE?.apply_requested_at,run=PROFILE?.apply_run||{};
+  if(run.state==='running')return'running';
+  if(req&&(!run.started_at||new Date(req)>new Date(run.started_at)))return'waiting';
+  return run.state||'';
+}
+function prepHTML(){
+  const n=JOBS.filter(j=>['approved','preparing'].includes(j.status)).length,s=prepState(),run=PROFILE?.apply_run||{};
+  const info=s==='running'?`<span class="dim" style="font-weight:400">agent preparing… started ${ago(run.started_at)}</span>`
+    :s==='waiting'?`<span class="dim" style="font-weight:400">requested ${ago(PROFILE.apply_requested_at)} · waiting for your Mac to pick it up</span>`
+    :s==='failed'?`<span class="warn" style="font-weight:400" title="${esc(run.summary)}">last run failed ${ago(run.finished_at)}</span>`
+    :s==='done'?`<span class="dim" style="font-weight:400" title="${esc(run.summary)}">last prepared ${ago(run.finished_at)}</span>`:'';
+  if(!n&&!info)return'';
+  return (n&&s!=='running'&&s!=='waiting'?`<a data-prep>prepare applications now (${n})</a>`:'')+(n&&info&&s!=='running'&&s!=='waiting'?' ':'')+info+`<span class="sep">·</span>`;
+}
+async function requestPrep(){
+  if(DEMO){status('demo: nothing is sent');return}
+  const at=now();PROFILE.apply_requested_at=at;render();
+  const{error}=await sb.from('job_profile').upsert({user_id:user.id,apply_requested_at:at});
+  status(error?'not sent: '+error.message:'');
+}
+let prepTimer=null;
+function watchPrep(){
+  const busy=['waiting','running'].includes(prepState());
+  if(busy&&!prepTimer)prepTimer=setInterval(async()=>{
+    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;   // don't redraw under your typing
+    try{await api.load();render()}catch{}
+  },15000);
+  if(!busy&&prepTimer){clearInterval(prepTimer);prepTimer=null}
 }
 
 function queueHTML(list){

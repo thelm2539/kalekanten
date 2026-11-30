@@ -59,6 +59,11 @@ if (cmd === 'profile') {
   let patch;
   try { patch = JSON.parse(readFileSync(pfile, 'utf8')); } catch (e) { die('could not read ' + pfile + ': ' + e.message); }
   console.log('status now: ' + await rpc('agent_update_job', { p_id: id, p_patch: patch }));
+} else if (cmd === 'apply-poll') {
+  console.log(JSON.stringify(await rpc('agent_apply_poll', {})));
+} else if (cmd === 'apply-report') {
+  if (!file) die('usage: apply-report <json>');
+  await rpc('agent_apply_report', { p_run: JSON.parse(file) });
 } else {
-  die('usage: node agents/jobs-db.mjs profile | add <file.json> | list <statuses> | update <id> <patch.json>');
+  die('usage: node agents/jobs-db.mjs profile | add <file.json> | list <statuses> | update <id> <patch.json> | apply-poll | apply-report <json>');
 }

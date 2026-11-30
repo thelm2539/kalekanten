@@ -142,6 +142,33 @@ begin
   return coalesce(nxt, cur);
 end $$;
 
+-- 5. "prepare applications now" button: the page sets apply_requested_at; the watcher on the
+--    Mac polls for it, runs the apply agent, and reports progress into apply_run
+--    ({state: 'running'|'done'|'failed', started_at, finished_at, summary}).
+alter table public.job_profile add column if not exists apply_requested_at timestamptz;
+alter table public.job_profile add column if not exists apply_run jsonb not null default '{}'::jsonb;
+
+create or replace function public.agent_apply_poll(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := public.job_agent_user(p_token);
+begin
+  return coalesce((select jsonb_build_object('requested_at', apply_requested_at, 'run', apply_run)
+                     from public.job_profile where user_id = uid), '{}'::jsonb);
+end $$;
+
+create or replace function public.agent_apply_report(p_token text, p_run jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := public.job_agent_user(p_token);
+begin
+  if jsonb_typeof(p_run) <> 'object' then raise exception 'p_run must be an object'; end if;
+  update public.job_profile set apply_run = p_run where user_id = uid;
+end $$;
+
+revoke all on function public.agent_apply_poll(text)          from public;
+revoke all on function public.agent_apply_report(text, jsonb) from public;
+grant execute on function public.agent_apply_poll(text)          to anon, authenticated;
+grant execute on function public.agent_apply_report(text, jsonb) to anon, authenticated;
+
 revoke all on function public.agent_get_profile(text)             from public;
 revoke all on function public.agent_add_jobs(text, jsonb)         from public;
 revoke all on function public.agent_list_jobs(text, text[])       from public;

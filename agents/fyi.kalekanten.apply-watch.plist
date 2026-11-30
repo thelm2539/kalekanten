@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Background job: every 60 s, check whether "prepare applications now" was pressed on jobs.html.
+     Install:   cp agents/fyi.kalekanten.apply-watch.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/fyi.kalekanten.apply-watch.plist
+     Remove:    launchctl unload ~/Library/LaunchAgents/fyi.kalekanten.apply-watch.plist && rm ~/Library/LaunchAgents/fyi.kalekanten.apply-watch.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>fyi.kalekanten.apply-watch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/amyruss-menz/dev/apps/kalekanten/agents/apply-watch.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/amyruss-menz/dev/apps/kalekanten</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key><string>/Users/amyruss-menz</string>
+  </dict>
+  <key>StartInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/amyruss-menz/dev/apps/kalekanten/agents/out/watch.log</string>
+  <key>StandardErrorPath</key><string>/Users/amyruss-menz/dev/apps/kalekanten/agents/out/watch.log</string>
+</dict>
+</plist>
