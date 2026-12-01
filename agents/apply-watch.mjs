@@ -14,7 +14,20 @@ const db = (...args) => execFileSync(process.execPath, [join(here, 'jobs-db.mjs'
 const report = run => db('apply-report', JSON.stringify(run));
 const stamp = () => new Date().toISOString();
 
-const { requested_at, run = {} } = JSON.parse(db('apply-poll'));
+// Offline (asleep, no wifi): say so in one line and try again next minute.
+let poll;
+try { poll = JSON.parse(db('apply-poll')); }
+catch (e) { console.error(`${stamp()} poll skipped: ${(e.stderr || e.message).trim().split('\n').pop()}`); process.exit(0); }
+const { requested_at, run = {} } = poll;
+
+// launchd never starts this job while a previous copy is still running, so a run still marked
+// 'running' here means that copy died (crash, reboot). Mark it failed so the page stops spinning;
+// pressing the button again starts a fresh run.
+if (run.state === 'running') {
+  try { report({ ...run, state: 'failed', finished_at: stamp(), summary: 'interrupted before finishing: press the button to try again' }); } catch {}
+  process.exit(0);
+}
+
 const pending = requested_at && (!run.started_at || new Date(requested_at) > new Date(run.started_at));
 if (!pending) process.exit(0);
 
@@ -22,7 +35,8 @@ const started_at = stamp();
 mkdirSync(join(here, 'out'), { recursive: true });
 const logPath = join(here, 'out', `apply-${started_at.replace(/[:.]/g, '-')}.log`);
 const log = createWriteStream(logPath);
-report({ state: 'running', started_at, requested_at });
+try { report({ state: 'running', started_at, requested_at }); }
+catch (e) { console.error(`${stamp()} could not mark run as started, will retry next minute: ${(e.stderr || e.message).trim().split('\n').pop()}`); process.exit(0); }
 
 const PROMPT = `You are the apply agent for the owner's job dashboard (kalekanten.fyi/jobs.html), started because the owner pressed "prepare applications now".
 
@@ -48,8 +62,8 @@ child.stderr.on('data', d => log.write(d));
 child.on('error', e => { log.write(String(e)); });
 child.on('close', code => {
   log.end();
-  report({
+  try { report({
     state: code === 0 ? 'done' : 'failed', started_at, finished_at: stamp(), requested_at,
     summary: (out.trim() || `exited with code ${code}; see ${logPath}`).slice(-600),
-  });
+  }); } catch (e) { console.error(`${stamp()} finished but could not report back: ${e.message}`); }
 });

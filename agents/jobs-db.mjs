@@ -28,14 +28,15 @@ const TOKEN = (env.match(/^\s*KK_AGENT_TOKEN\s*=\s*(\S+)/m) || [])[1];
 if (!TOKEN) die('agents/.env has no KK_AGENT_TOKEN= line');
 
 async function rpc(fn, body) {
-  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
+  let r;
+  try { r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_token: TOKEN, ...body }),
-  });
+  }); } catch (e) { die(`${fn}: can't reach Supabase (${e.cause?.code || e.message}). Offline?`); }
   const text = await r.text();
   if (!r.ok) die(`${fn} failed (${r.status}): ${text}`);
-  return JSON.parse(text);
+  return text ? JSON.parse(text) : null;   // functions returning void come back as an empty 204
 }
 
 const [cmd, file] = process.argv.slice(2);

@@ -16,6 +16,9 @@
   <dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>HOME</key><string>/Users/amyruss-menz</string>
+    <!-- claude needs these to find its sign-in in the keychain -->
+    <key>USER</key><string>amyruss-menz</string>
+    <key>LOGNAME</key><string>amyruss-menz</string>
   </dict>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
