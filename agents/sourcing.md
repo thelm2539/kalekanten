@@ -11,7 +11,7 @@ node agents/jobs-db.mjs profile
 ```
 
 This prints JSON with:
-- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min`, `must_have`, `avoid`, `notes`, plus the owner's **search direction**: `focus` (companies, groups or portfolios to check, one per line) and `sources` (extra careers pages or job boards, one per line)
+- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min` (target salary), `salary_floor` (hard floor), `must_have`, `avoid`, `notes`, plus the owner's **search direction**: `focus` (companies, groups or portfolios to check, one per line) and `sources` (extra careers pages or job boards, one per line)
 - `base_cv`: the owner's CV as plain text
 - `facts`: answers they already gave to background questions (`[{q, a}]`). Use these; never ask them again
 - `known`: every advert already on the dashboard (any status). **Never propose one of these again**, matched on URL, or on the same title at the same company
@@ -38,7 +38,12 @@ Use web search to find adverts **posted in the last 7 days** that match `titles`
 
 - Good sources: company career pages, public job board listings, and government or industry job sites. Prefer the employer's own advert URL when you can find it.
 - Only read public pages. Don't log in, get past paywalls or CAPTCHAs, or use anything that needs an account.
-- Skip anything that hits `avoid` (industries, companies, keywords), anything clearly below `salary_min` when a salary is stated, anything already closed, and recruiter "multiple roles" spam with no real employer named.
+- Skip anything that hits `avoid` (industries, companies, keywords), anything already closed, and recruiter "multiple roles" spam with no real employer named.
+- **Salary is a guide, not a gate**, except for the floor:
+  - Stated base salary **below `salary_floor`**: skip. (If no floor is set, treat `salary_min` as the floor.)
+  - Stated salary **between the floor and `salary_min`**: propose it **only if the role has real upside**: equity or options mentioned, an early-stage or fast-growing company, a clear step up in scope or title, or a strong match with `notes`/`focus`. Add `{ok:false, text:"base below your target (stated X)"}` to `fit_reasons`, plus a reason naming the upside you saw. Without visible upside, skip it.
+  - **No salary stated** (common at start-ups): never skip or mark down just for that. If the company is a start-up or scale-up, a reason like "start-up: likely equity in the package; confirm in interview" is fine.
+  - Don't let salary drag `fit_score` down by more than ~10 points when the role is otherwise strong and has upside.
 - Open each candidate advert and read it in full before you score it. Never score from a search snippet.
 
 ### Search direction (`prefs.focus` and `prefs.sources`)
@@ -121,4 +126,4 @@ Fix and retry if it complains about a missing field. The database ignores duplic
 
 ## 5. Report
 
-Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also name any searches that came up empty, or anything in the profile that made searching hard (e.g. "no salary_min set").
+Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also name any searches that came up empty, or anything in the profile that made searching hard (e.g. "no salary_floor set").
