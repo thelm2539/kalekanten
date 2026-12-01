@@ -1,3 +1,4 @@
 agents/.env
 agents/out/
 .DS_Store
+agents/private/
