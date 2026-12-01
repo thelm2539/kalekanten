@@ -391,7 +391,13 @@ const PREFS=[
 ];
 function renderProfile(){
   const V=$('view');V.className='full';const p=PROFILE.prefs||{};
-  V.innerHTML=`<div class="pf"><div><h3>what to look for</h3>`+
+  V.innerHTML=`<div class="pf"><div><h3>search direction</h3>`+
+    `<div class="hint">Tell the sourcing agent where to look, on top of its usual search. It reads this at every daily run.</div>`+
+    `<div class="lbl">companies, groups or portfolios to check</div>`+
+    `<textarea rows="4" data-pref="focus" placeholder="one per line, e.g.&#10;SC Ventures and the companies it has funded or built&#10;Antler portfolio companies in Singapore">${esc(p.focus||'')}</textarea>`+
+    `<div class="lbl">extra sites to check</div>`+
+    `<textarea rows="2" data-pref="sources" placeholder="careers pages or job boards, one per line">${esc(p.sources||'')}</textarea>`+
+    `<h3 style="margin-top:24px">what to look for</h3>`+
     PREFS.map(([k,l,h])=>`<div class="lbl">${l}</div>${k==='notes'?`<textarea rows="4" data-pref="${k}" placeholder="${h}">${esc(p[k]||'')}</textarea>`:`<input type="text" data-pref="${k}" placeholder="${h}" value="${esc(p[k]||'')}">`}`).join('')+
     `<div class="lbl" style="margin-top:22px">facts from your answers (${(PROFILE.facts||[]).length})</div>`+
     ((PROFILE.facts||[]).length?PROFILE.facts.map((f,i)=>`<div class="fact"><span class="dim">${esc(f.q)}</span><b>${esc(f.a)}</b><a class="dim" data-forget="${i}" style="font-weight:400">forget</a></div>`).join('')

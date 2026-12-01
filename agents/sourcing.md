@@ -11,7 +11,7 @@ node agents/jobs-db.mjs profile
 ```
 
 This prints JSON with:
-- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min`, `must_have`, `avoid`, `notes`
+- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min`, `must_have`, `avoid`, `notes`, plus the owner's **search direction**: `focus` (companies, groups or portfolios to check, one per line) and `sources` (extra careers pages or job boards, one per line)
 - `base_cv`: the owner's CV as plain text
 - `facts`: answers they already gave to background questions (`[{q, a}]`). Use these; never ask them again
 - `known`: every advert already on the dashboard (any status). **Never propose one of these again**, matched on URL, or on the same title at the same company
@@ -40,6 +40,17 @@ Use web search to find adverts **posted in the last 7 days** that match `titles`
 - Only read public pages. Don't log in, get past paywalls or CAPTCHAs, or use anything that needs an account.
 - Skip anything that hits `avoid` (industries, companies, keywords), anything clearly below `salary_min` when a salary is stated, anything already closed, and recruiter "multiple roles" spam with no real employer named.
 - Open each candidate advert and read it in full before you score it. Never score from a search snippet.
+
+### Search direction (`prefs.focus` and `prefs.sources`)
+
+The owner's search direction comes on top of the general search; it doesn't replace it. Work through it every run:
+
+- **A company:** check its own careers page.
+- **A group or portfolio** (e.g. "SC Ventures and the companies it has funded or built"): first find the **official** list of companies, from the investor's or group's own website (portfolio or ventures page). Then check each company's careers page. Don't trust third-party lists if an official one exists. In `source`, record where it came from, e.g. `SC Ventures portfolio: Mox careers page`. If there are many companies, check them all for roles that match `titles`; it's fine for most to have nothing.
+- **An extra site in `sources`:** search or browse it for matching roles.
+- **The owner's current employer group:** if a target belongs to the same group as the owner's current employer (see `base_cv`; e.g. SC Ventures is part of Standard Chartered), still propose matching roles, but add a `fit_reasons` item `{ok:false, text:"part of your current employer's group: internal transfer rules may apply"}`, and mention it in `apply_info.notes`.
+- Search direction only steers **where** you look. It never changes the hard limits: public pages only, no sign-ins, no applying. The same location, salary and deal-breaker filters apply as for any other job, unless the direction explicitly says otherwise.
+- In your final report, add a line per direction: what you checked, and how many matches it gave.
 
 Aim for **up to 8 proposals** a day, with a fit score of at least 55. Fewer is fine. Proposing zero is fine on a thin day: don't pad the list.
 
