@@ -209,6 +209,8 @@ function prepState(){
   const req=PROFILE?.apply_requested_at,run=PROFILE?.apply_run||{};
   if(run.state==='running')return'running';
   if(req&&(!run.started_at||new Date(req)>new Date(run.started_at)))return'waiting';
+  // a failure is only news for a few hours; after that the next run (button or 10am) speaks for itself
+  if(run.state==='failed'&&Date.now()-new Date(run.finished_at)>6*3600e3)return'';
   return run.state||'';
 }
 function prepHTML(){
