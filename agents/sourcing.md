@@ -11,7 +11,7 @@ node agents/jobs-db.mjs profile
 ```
 
 This prints JSON with:
-- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min` (target salary), `salary_floor` (hard floor), `must_have`, `avoid`, `notes`, plus the owner's **search direction**: `focus` (companies, groups or portfolios to check, one per line) and `sources` (extra careers pages or job boards, one per line)
+- `prefs`: what to look for: `titles`, `locations`, `remote`, `salary_min` (target salary: for information only), `must_have`, `avoid`, `notes`, plus the owner's **search direction**: `focus` (companies, groups or portfolios to check, one per line) and `sources` (extra careers pages or job boards, one per line)
 - `base_cv`: the owner's CV as plain text
 - `facts`: answers they already gave to background questions (`[{q, a}]`). Use these; never ask them again
 - `known`: every advert already on the dashboard (any status). **Never propose one of these again**, matched on URL, or on the same title at the same company
@@ -43,11 +43,7 @@ Use web search to find adverts that match `titles` (and close variants), `locati
 - Good sources: company career pages, public job board listings, and government or industry job sites. Prefer the employer's own advert URL when you can find it.
 - Only read public pages. Don't log in, get past paywalls or CAPTCHAs, or use anything that needs an account.
 - Skip anything that hits `avoid` (industries, companies, keywords), anything already closed, and recruiter "multiple roles" spam with no real employer named.
-- **Salary is a guide, not a gate**, except for the floor:
-  - Stated base salary **below `salary_floor`**: skip. (If no floor is set, treat `salary_min` as the floor.)
-  - Stated salary **between the floor and `salary_min`**: propose it **only if the role has real upside**: equity or options mentioned, an early-stage or fast-growing company, a clear step up in scope or title, or a strong match with `notes`/`focus`. Add `{ok:false, text:"base below your target (stated X)"}` to `fit_reasons`, plus a reason naming the upside you saw. Without visible upside, skip it.
-  - **No salary stated** (common at start-ups): never skip or mark down just for that. If the company is a start-up or scale-up, a reason like "start-up: likely equity in the package; confirm in interview" is fine.
-  - Don't let salary drag `fit_score` down by more than ~10 points when the role is otherwise strong and has upside.
+- **Salary never filters anything.** Don't skip a job, and don't lower its `fit_score`, because of its pay, whether the pay is stated or not. If a salary is stated, copy it into `salary` so the owner can judge it. A reason like "stated pay below your target" or "start-up: likely equity" can go in `fit_reasons` as information only. (Ignore any `salary_floor` value if one is still in the profile.)
 - Open each candidate advert and read it in full before you score it. Never score from a search snippet.
 
 ### Search direction (`prefs.focus` and `prefs.sources`)
@@ -58,7 +54,7 @@ The owner's search direction comes on top of the general search; it doesn't repl
 - **A group or portfolio** (e.g. "SC Ventures and the companies it has funded or built"): first find the **official** list of companies, from the investor's or group's own website (portfolio or ventures page). Then check each company's careers page. Don't trust third-party lists if an official one exists. In `source`, record where it came from, e.g. `SC Ventures portfolio: Mox careers page`. If there are many companies, check them all for roles that match `titles`; it's fine for most to have nothing.
 - **An extra site in `sources`:** search or browse it for matching roles.
 - **The owner's current employer group:** if a target belongs to the same group as the owner's current employer (see `base_cv`; e.g. SC Ventures is part of Standard Chartered), still propose matching roles, but add a `fit_reasons` item `{ok:false, text:"part of your current employer's group: internal transfer rules may apply"}`, and mention it in `apply_info.notes`.
-- Search direction only steers **where** you look. It never changes the hard limits: public pages only, no sign-ins, no applying. The same location, salary and deal-breaker filters apply as for any other job, unless the direction explicitly says otherwise.
+- Search direction only steers **where** you look. It never changes the hard limits: public pages only, no sign-ins, no applying. The same location and deal-breaker filters apply as for any other job, unless the direction explicitly says otherwise.
 - In your final report, add a line per direction: what you checked, and how many matches it gave.
 
 Aim for **up to 8 proposals** a day, with a fit score of at least 55. Fewer is fine, but zero should be rare now that the age window is 30 days. If you find nothing, say in the report which near-misses you saw and exactly why each was left out.
@@ -75,7 +71,7 @@ For each job, one JSON object:
 | `posted_on`, `deadline` | `YYYY-MM-DD`, only if stated |
 | `source` | where you found it, e.g. `company site`, or the job board's name |
 | `description` | the advert text, cleaned to plain text, max ~4000 chars |
-| `fit_score` | 0–100, honest. 80+ means a strong match on title, location/remote, salary and most must-haves |
+| `fit_score` | 0–100, honest. 80+ means a strong match on title, location/remote and most must-haves. Pay never changes the score |
 | `fit_reasons` | 3–6 items `{ok: true/false, text}`, with the gaps (`ok:false`) included, not only the positives |
 | `cv_changes` | see below |
 | `apply_info` | see "How to apply" below |
@@ -130,4 +126,4 @@ Fix and retry if it complains about a missing field. The database ignores duplic
 
 ## 5. Report
 
-Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also list near-misses (fit 50+ but not proposed) with the reason. Name any searches that came up empty, or anything in the profile that made searching hard (e.g. "no salary_floor set").
+Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also list near-misses (fit 50+ but not proposed) with the reason. Name any searches that came up empty, or anything in the profile that made searching hard.
