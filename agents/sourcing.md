@@ -34,7 +34,11 @@ node agents/jobs-db.mjs update <id> agents/out/patch-<id>.json
 
 ## 2. Search
 
-Use web search to find adverts **posted in the last 7 days** that match `titles` (and close variants), `locations` and `remote`.
+Use web search to find adverts that match `titles` (and close variants), `locations` and `remote`, and that are **still open**.
+
+- **Age:** take anything posted in the **last 30 days** that is still accepting applications (the apply button or form still works, no "closed" notice). Undated adverts are fine if they're clearly still open. Look at the newest first, but **never drop a good fit just because it's 1–4 weeks old**: in a small market like Singapore, many good roles stay open for a month.
+- If an advert is more than 14 days old, add `{ok:false, text:"posted N days ago: apply soon"}` to `fit_reasons`.
+- Older than 30 days: skip, unless it is an exceptional fit (80+) and still open. Then propose it and say how old it is.
 
 - Good sources: company career pages, public job board listings, and government or industry job sites. Prefer the employer's own advert URL when you can find it.
 - Only read public pages. Don't log in, get past paywalls or CAPTCHAs, or use anything that needs an account.
@@ -57,7 +61,7 @@ The owner's search direction comes on top of the general search; it doesn't repl
 - Search direction only steers **where** you look. It never changes the hard limits: public pages only, no sign-ins, no applying. The same location, salary and deal-breaker filters apply as for any other job, unless the direction explicitly says otherwise.
 - In your final report, add a line per direction: what you checked, and how many matches it gave.
 
-Aim for **up to 8 proposals** a day, with a fit score of at least 55. Fewer is fine. Proposing zero is fine on a thin day: don't pad the list.
+Aim for **up to 8 proposals** a day, with a fit score of at least 55. Fewer is fine, but zero should be rare now that the age window is 30 days. If you find nothing, say in the report which near-misses you saw and exactly why each was left out.
 
 ## 3. Build each proposal
 
@@ -126,4 +130,4 @@ Fix and retry if it complains about a missing field. The database ignores duplic
 
 ## 5. Report
 
-Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also name any searches that came up empty, or anything in the profile that made searching hard (e.g. "no salary_floor set").
+Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also list near-misses (fit 50+ but not proposed) with the reason. Name any searches that came up empty, or anything in the profile that made searching hard (e.g. "no salary_floor set").
