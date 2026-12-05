@@ -363,8 +363,8 @@ function decHTML(j){
   return head+`<div class="lbl">status</div><select id="st">${Object.keys(STATUS).map(s=>`<option value="${s}" ${s===j.status?'selected':''}>${STATUS[s]}</option>`).join('')}</select>`+
     (j.status==='ready'||pk.cv_text?`<div class="lbl">application packet</div><div class="packet">`+
       (purl?`<a href="${purl}" target="_blank" rel="noopener noreferrer">open application form ↗</a>`:'')+
-      (pk.cv_text?`<a data-copy="cv">copy tailored CV</a>`:'')+
-      `<a data-copy="cl">copy cover letter</a>`+
+      (pk.cv_text?`<a data-pdf="cv">download CV (PDF) ↓</a><a data-copy="cv">copy tailored CV</a>`:'')+
+      `<a data-pdf="cl">download cover letter (PDF) ↓</a><a data-copy="cl">copy cover letter</a>`+
       (pk.form_answers?`<a data-copy="fa">copy form answers</a>`:'')+
       ((pk.missing||[]).length?`<div class="warn" style="margin-top:4px">still needed from you:<br>${pk.missing.map(m=>'– '+esc(m)).join('<br>')}</div>`:'')+
       (pk.notes?`<div class="dim" style="margin-top:4px">${esc(pk.notes)}</div>`:'')+`</div>`:'')+
@@ -395,10 +395,53 @@ function wireDec(j){
   if(n)n.onclick=()=>decide(j,false);
   if(u)u.onclick=undo;
   if(st)st.onchange=()=>{const s=st.value;api.job(j,{status:s,events:ev(j,'status → '+STATUS[s]),...(s==='submitted'&&!j.submitted_at?{submitted_at:now()}:{})});render()};
+  document.querySelectorAll('[data-pdf]').forEach(a=>a.onclick=()=>printPDF(j,a.dataset.pdf));
   document.querySelectorAll('[data-copy]').forEach(a=>a.onclick=async()=>{
     const pk=j.packet||{},t={cv:pk.cv_text,cl:pk.cover_letter||j.cover_letter,fa:typeof pk.form_answers==='string'?pk.form_answers:JSON.stringify(pk.form_answers,null,2)}[a.dataset.copy];
     try{await navigator.clipboard.writeText(t||'');$('dmsg').textContent='copied'}catch{$('dmsg').textContent='could not copy'}});
 }
+/* PDF for upload fields: lay the text out as a clean A4 page in a new window and open the print
+   dialog, where "Save as PDF" makes the file. The window title becomes the file name. */
+function printPDF(j,kind){
+  const pk=j.packet||{},cv=pk.cv_text||'',name=(cv.split('\n').find(l=>l.trim())||'').trim();
+  const who=name?name.replace(/\b\w+/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase()):'';
+  const title=`${who||'My'} ${kind==='cv'?'CV':'cover letter'} - ${j.company}`.replace(/[\/\\:*?"<>|]/g,'');
+  const body=kind==='cv'?cvPageHTML(cv):`<div class="letter">${esc(pk.cover_letter||j.cover_letter||'').replace(/\[your name\]/g,esc(who||'[your name]'))}</div>`;
+  const w=window.open('','_blank');
+  if(!w){$('dmsg').textContent='pop-up blocked: allow pop-ups for this site and try again';return}
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:A4;margin:14mm 15mm}
+body{font:9.6pt/1.38 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#1a1a1a;margin:0}
+h1{font-size:20pt;letter-spacing:1.5px;margin:0 0 2px;font-weight:700}
+.contact{color:#444;margin-bottom:8px}.sum{margin:0 0 4px}
+h2{font-size:10pt;letter-spacing:1.2px;border-bottom:1px solid #999;padding-bottom:2px;margin:11px 0 5px}
+.role{display:flex;justify-content:space-between;gap:12px;margin:8px 0 2px;break-after:avoid}
+.role span{color:#555;font-size:8.6pt;white-space:nowrap}.role.sub{margin-top:5px}
+.b{padding-left:13px;text-indent:-9px;margin:1.5px 0}.b:before{content:"\\2022\\00a0\\00a0"}
+p{margin:2px 0 3px}.letter{white-space:pre-wrap;font-size:10.5pt;line-height:1.5;max-width:165mm}
+@media screen{body{max-width:180mm;margin:20px auto}}
+</style>${body}<script>onload=()=>setTimeout(()=>print(),150)<\/script>`);
+  w.document.close();
+}
+function cvPageHTML(text){
+  const DATE=/^[A-Z]+ \d{4} - (PRESENT|[A-Z]+ \d{4})$/i;
+  const L=text.split('\n').map(l=>l.trim()).filter(Boolean);
+  if(!L.length)return'';
+  let h=`<h1>${esc(L[0])}</h1>`+(L[1]?`<div class="contact">${esc(L[1])}</div>`:'')+(L[2]?`<p class="sum">${esc(L[2])}</p>`:''),sec='';
+  for(let i=3;i<L.length;i++){
+    const l=L[i],next=L[i+1]||'';
+    if(/^[A-Z][A-Z &]+$/.test(l)&&l.length<40){sec=l;h+=`<h2>${esc(l)}</h2>`;continue}
+    if(sec==='EXPERIENCE'){
+      const m=l.match(/^(.*?) - ([A-Z]+ \d{4} - (?:PRESENT|[A-Z]+ \d{4}))$/i);
+      if(m){h+=`<div class="role sub"><div><b>${esc(m[1])}</b></div><span>${esc(m[2])}</span></div>`;continue}
+      if(DATE.test(next)){const[org,rest]=l.split(/,(.+)/);h+=`<div class="role"><div><b>${esc(org.trim())}</b>${rest?','+esc(rest):''}</div><span>${esc(next)}</span></div>`;i++;continue}
+      h+=`<div class="b">${esc(l.replace(/^[•\-–]\s*/,''))}</div>`;continue;
+    }
+    h+=`<p>${esc(l)}</p>`;
+  }
+  return h;
+}
+
 async function decide(j,yes){
   // flush whatever is being typed so it is not lost on re-render
   document.activeElement?.dispatchEvent?.(new Event('change'));
