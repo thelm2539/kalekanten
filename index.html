@@ -20,6 +20,10 @@ a:hover{text-decoration:underline}
 .cell img{display:block;width:96px;height:96px;-webkit-user-drag:none}
 .label{font:bold 9px/14px Verdana,sans-serif;margin-top:-4px;height:96px}
 .label .date{font-weight:400}
+/* a sheet that has become a page: stormy blue while hovered (or while its label is hovered) */
+.cell.built{cursor:pointer}
+.cell img{transition:filter .25s}
+.cell.storm img{filter:sepia(.6) saturate(1.5) hue-rotate(172deg) brightness(.62) contrast(1.25)}
 </style>
 </head>
 <body>
@@ -33,18 +37,16 @@ a:hover{text-decoration:underline}
 <script>
 /* ---------- content: edit this ---------- */
 const SECTIONS = ['projects','music','films','images','text','code','links','about','contact','members'];
-// null = empty paper cell. Label cells take the grid slot given by {row, col} (1-based).
+// Every other cell is a blank sheet. A label takes the grid slot {row, col} (1-based) and names a page
+// that has been built. Its sheet (the one to its left, or to its right in column 1) turns stormy blue
+// on hover and opens the page: that is how a visitor tells a built page from an empty sketch.
 const PROJECTS = [
-  {row:1,col:2,title:'Sketchpad',date:'30.04.2005',links:[['launch','#'],['info','#']]},
-  {row:2,col:6,title:'Shaker',date:'30.11.2004',links:[['launch','#'],['info','#']]},
-  {row:3,col:1,title:'Square Root',date:'25.03.1999<br>Update 11.11.2004',links:[['launch','#'],['info','#']]},
-  {row:4,col:4,title:'Lightning',date:'30.08.2004',links:[['launch','#'],['info','#']]},
-  {row:5,col:2,title:'The Source',date:'Commission 27.07.2004',links:[['images','#'],['info','#']]},
-  {row:5,col:5,title:'Gallery',date:'Commission 30.05.2004',links:[['images','#'],['info','#']]},
-  {row:5,col:7,title:'Vapor',date:'Proposal 24.01.2004',links:[['launch','#'],['info','#']]},
-  {row:6,col:3,title:'Card 2003',date:'20.12.2003',links:[['launch','#']]},
-  {row:6,col:4,title:'Light Breeze',date:'08.04.2003',links:[['launch','#'],['info','#']]},
+  {row:1,col:2,title:'Weather Sketch',date:'20.10.2026',href:'calendar.html'},
+  {row:2,col:6,title:'Journal',date:'20.10.2026 · private',href:'journal.html'},
+  {row:3,col:1,title:'Job Hunt',date:'30.11.2026 · private',href:'jobs.html'},
+  {row:4,col:4,title:'Motor Development',date:'coming soon'},   // placeholder: no href, so no link and its sheet stays grey
 ];
+const paperOf = p => p.row+','+(p.col>1 ? p.col-1 : p.col+1);
 const ROWS = 11, COLS = 7, PITCH = 104, TOP = 175, FRAMES = 8;
 
 /* ---------- nav ---------- */
@@ -98,6 +100,8 @@ const frameSets=[...Array(FRAMES)].map((_,s)=>[...Array(FRAMES)].map((_,k)=>make
 /* ---------- grid ---------- */
 const grid=document.getElementById('grid');
 const labelAt=new Map(PROJECTS.map(p=>[p.row+','+p.col,p]));
+const builtAt=new Map(PROJECTS.filter(p=>p.href).map(p=>[paperOf(p),p]));
+const sheetOf=new Map();   // project title → its sheet cell
 const pick=rng(42);
 for(let r=1;r<=ROWS;r++){
   const row=document.createElement('div');row.className='row';row.style.top=(TOP+(r-1)*PITCH)+'px';
@@ -106,8 +110,17 @@ for(let r=1;r<=ROWS;r++){
     const p=labelAt.get(r+','+c);
     if(p){
       cell.classList.add('label');
-      cell.innerHTML=`${p.title}<div class="date">${p.date}</div><br>`+p.links.map(([t,h])=>`<a href="${h}">» ${t}</a>`).join('<br>');
+      cell.innerHTML=`${p.title}<div class="date">${p.date}</div>`+(p.href?`<br><a href="${p.href}">» open</a>`:'');
+      cell.addEventListener('mouseenter',()=>sheetOf.get(p.title)?.classList.add('storm'));
+      cell.addEventListener('mouseleave',()=>sheetOf.get(p.title)?.classList.remove('storm'));
     }else{
+      const b=builtAt.get(r+','+c);
+      if(b){
+        cell.classList.add('built');cell.title=b.title;sheetOf.set(b.title,cell);
+        cell.addEventListener('mouseenter',()=>cell.classList.add('storm'));
+        cell.addEventListener('mouseleave',()=>cell.classList.remove('storm'));
+        cell.addEventListener('click',()=>location.href=b.href);
+      }
       const set=Math.floor(pick()*FRAMES), start=Math.floor(pick()*FRAMES);
       const img=document.createElement('img');img.alt='';img.draggable=false;
       img.dataset.set=set;img.dataset.n=start;img.src=frameSets[set][start];

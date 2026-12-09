@@ -114,7 +114,7 @@ textarea{resize:vertical}
 <div id="wrap">
   <div id="logo">scrapbook</div>
   <div id="nav" class="bar"><a href="index.html">projects</a><span class="sep">·</span><a href="calendar.html">weather calendar</a><span class="sep">·</span><a href="journal.html">journal</a><span class="sep">·</span><a class="on">jobs</a></div>
-  <div id="demo">Demo data: nothing here is saved. Open <a href="jobs.html">jobs.html</a> without <code>?demo</code> to use your own.</div>
+  <div id="demo"><b>Demo.</b> Sample jobs, made-up companies. Click through everything: nothing is saved, and the search and prepare buttons only pretend to run. <a href="jobs.html">Sign in</a> to use your own.</div>
   <div id="ctl" class="bar"></div>
   <div id="view"></div>
 </div>
@@ -123,7 +123,7 @@ textarea{resize:vertical}
   <input id="em" type="email" placeholder="email" autocomplete="email">
   <input id="pw" type="password" placeholder="password" autocomplete="current-password">
   <div id="amsg"></div>
-  <div class="btns"><a id="go">sign in</a> · <a id="mode" class="dim">create account</a> · <a href="jobs.html?demo" class="dim">try demo</a></div>
+  <div class="btns"><a id="go">sign in</a> · <a id="mode" class="dim">create account</a> · <a id="forgot" class="dim">forgot password</a> · <a href="jobs.html?demo" class="dim">try the demo</a></div>
 </div></div>
 
 <script src="config.js"></script>
@@ -132,6 +132,7 @@ textarea{resize:vertical}
 /* =====================================================================
    STATE
    ===================================================================== */
+// Public demo (jobs.html?demo): sample data in memory, no login, nothing saved, no agent ever runs.
 const DEMO=new URLSearchParams(location.search).has('demo');
 const STATUS={proposed:'to review',skipped:'skipped',approved:'approved · queued for agent',preparing:'agent preparing',
   ready:'ready to submit',submitted:'submitted',responded:'reply received',interview:'interview',offer:'offer',rejected:'rejected',withdrawn:'withdrawn'};
@@ -234,14 +235,14 @@ function render(){
     `<a data-tab="review" class="${tab==='review'?'on':''}">review (${n})</a><span class="sep">·</span>`+
     `<a data-tab="pipeline" class="${tab==='pipeline'?'on':''}">pipeline (${p})</a><span class="sep">·</span>`+
     `<a data-tab="profile" class="${tab==='profile'?'on':''}">profile</a><span class="sep">·</span>`+
-    prepHTML()+
+    runHTML('search',null)+runHTML('apply',JOBS.filter(j=>['approved','preparing'].includes(j.status)).length)+
     `<span class="dim" style="font-weight:400">${newest?'newest ad '+ago(newest):'no ads yet'}</span>`+
     (DEMO?'':`<span class="sep">·</span><span class="dim" style="font-weight:400">${esc(user?.email)}</span><a data-so class="dim">sign out</a>`)+
     `<span id="status"></span>`;
   $('ctl').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;sel=null;render()});
   const so=$('ctl').querySelector('[data-so]');if(so)so.onclick=signOut;
-  const pr=$('ctl').querySelector('[data-prep]');if(pr)pr.onclick=requestPrep;
-  watchPrep();
+  wireRuns($('ctl'));
+  watchRuns();
   if(tab==='profile')return renderProfile();
   const list=tab==='review'?review():pipeline();
   if(!list.find(j=>j.id===sel))sel=list[0]?.id||null;
@@ -249,9 +250,11 @@ function render(){
   if(!list.length){
     V.className='full';
     V.innerHTML=(tab==='pipeline'?flowHTML():'')+`<div class="empty">${tab==='review'
-      ?`<h3>nothing to review</h3>No new adverts waiting. The sourcing agent adds proposals each morning, picked using your <a data-tab="profile">profile</a>. Keep it up to date so it knows what to look for.`
+      ?`<h3>nothing to review</h3>No new adverts waiting. The sourcing agent adds proposals each morning, picked using your <a data-tab="profile">profile</a>. Keep it up to date so it knows what to look for.<br><br>`+
+        (['waiting','running'].includes(runState('search'))?runInfo('search'):`<a data-run="search">search for jobs now</a> <span class="dim">to look straight away</span>`)
       :`<h3>pipeline is empty</h3>Jobs you say <b>Y</b> to appear here and move through approved → preparing → ready → submitted → reply.`}</div>`;
     V.querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
+    wireRuns(V);
     return;
   }
   const j=JOBS.find(x=>x.id===sel);
@@ -259,39 +262,67 @@ function render(){
   wire(j);
 }
 
-/* "prepare applications now": the page only records the request; the watcher on the Mac
-   (agents/apply-watch.mjs) picks it up within a minute and runs the apply agent. */
-function prepState(){
-  const req=PROFILE?.apply_requested_at,run=PROFILE?.apply_run||{};
+/* Two buttons hand work to your Mac:
+     "search for jobs now"      → sourcing agent (agents/sourcing.md), same as the daily scheduled search
+     "prepare applications now" → apply agent, Part A (agents/applying.md)
+   The page only records the request in job_profile (<kind>_requested_at). The watcher on the Mac
+   (agents/apply-watch.mjs, every minute) picks it up, runs a Claude agent there, and reports progress
+   into <kind>_run. So the Mac has to be on and online. In the demo nothing is sent: demoRun() pretends. */
+const RUNS={
+  search:{label:'search for jobs now',busy:'searching for jobs…',done:'last search'},
+  apply:{label:'prepare applications now',busy:'agent preparing…',done:'last prepared'}};
+function runState(k){
+  const req=PROFILE?.[k+'_requested_at'],run=PROFILE?.[k+'_run']||{};
   if(run.state==='running')return'running';
   if(req&&(!run.started_at||new Date(req)>new Date(run.started_at)))return'waiting';
-  // a failure is only news for a few hours; after that the next run (button or 10am) speaks for itself
+  // a failure is only news for a few hours; after that the next run (button or schedule) speaks for itself
   if(run.state==='failed'&&Date.now()-new Date(run.finished_at)>6*3600e3)return'';
   return run.state||'';
 }
-function prepHTML(){
-  const n=JOBS.filter(j=>['approved','preparing'].includes(j.status)).length,s=prepState(),run=PROFILE?.apply_run||{};
-  const info=s==='running'?`<span class="dim" style="font-weight:400">agent preparing… started ${ago(run.started_at)}</span>`
-    :s==='waiting'?`<span class="dim" style="font-weight:400">requested ${ago(PROFILE.apply_requested_at)} · waiting for your Mac to pick it up</span>`
-    :s==='failed'?`<span class="warn" style="font-weight:400" title="${esc(run.summary)}">last run failed ${ago(run.finished_at)}</span>`
-    :s==='done'?`<span class="dim" style="font-weight:400" title="${esc(run.summary)}">last prepared ${ago(run.finished_at)}</span>`:'';
-  if(!n&&!info)return'';
-  return (n&&s!=='running'&&s!=='waiting'?`<a data-prep>prepare applications now (${n})</a>`:'')+(n&&info&&s!=='running'&&s!=='waiting'?' ':'')+info+`<span class="sep">·</span>`;
+function runInfo(k){
+  const s=runState(k),run=PROFILE?.[k+'_run']||{},R=RUNS[k];
+  return s==='running'?`<span class="dim" style="font-weight:400">${R.busy} started ${ago(run.started_at)}</span>`
+    :s==='waiting'?`<span class="dim" style="font-weight:400">${R.label.replace(' now','')}: requested ${ago(PROFILE[k+'_requested_at'])} · waiting for your Mac to pick it up</span>`
+    :s==='failed'?`<span class="warn" style="font-weight:400" title="${esc(run.summary)}">${R.done} failed ${ago(run.finished_at)}</span>`
+    :s==='done'?`<span class="dim" style="font-weight:400" title="${esc(run.summary)}">${R.done} ${ago(run.finished_at)}</span>`:'';
 }
-async function requestPrep(){
-  if(DEMO){status('demo: nothing is sent');return}
-  const at=now();PROFILE.apply_requested_at=at;render();
-  const{error}=await sb.from('job_profile').upsert({user_id:user.id,apply_requested_at:at});
-  status(error?'not sent: '+error.message:'');
+// count: how many jobs the run would work on (only offer the button when > 0); null = always offer
+function runHTML(k,count){
+  const s=runState(k),info=runInfo(k),can=(count==null||count>0)&&s!=='running'&&s!=='waiting';
+  if(!can&&!info)return'';
+  return (can?`<a data-run="${k}">${RUNS[k].label}${count!=null?` (${count})`:''}</a>`:'')+(can&&info?' ':'')+info+`<span class="sep">·</span>`;
 }
-let prepTimer=null;
-function watchPrep(){
-  const busy=['waiting','running'].includes(prepState());
-  if(busy&&!prepTimer)prepTimer=setInterval(async()=>{
+function wireRuns(root){root.querySelectorAll('[data-run]').forEach(a=>a.onclick=()=>requestRun(a.dataset.run))}
+async function requestRun(k){
+  const at=now();PROFILE[k+'_requested_at']=at;render();
+  if(DEMO)return demoRun(k);
+  const{error}=await sb.from('job_profile').upsert({user_id:user.id,[k+'_requested_at']:at});
+  status(!error?'':/requested_at/.test(error.message)?'not sent: run jobs-agent.sql again in the Supabase SQL editor (it adds the search button)':'not sent: '+error.message);
+}
+let runTimer=null;
+function watchRuns(){
+  if(DEMO)return;
+  const busy=Object.keys(RUNS).some(k=>['waiting','running'].includes(runState(k)));
+  if(busy&&!runTimer)runTimer=setInterval(async()=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;   // don't redraw under your typing
     try{await api.load();render()}catch{}
   },15000);
-  if(!busy&&prepTimer){clearInterval(prepTimer);prepTimer=null}
+  if(!busy&&runTimer){clearInterval(runTimer);runTimer=null}
+}
+// Demo only: walk through waiting → running → done in a few seconds, with made-up results.
+function demoRun(k){
+  status('demo: pretend run, no agent is started');
+  const set=o=>{PROFILE[k+'_run']={...(PROFILE[k+'_run']||{}),...o};render()};
+  setTimeout(()=>set({state:'running',started_at:now()}),2000);
+  setTimeout(()=>{
+    let summary;
+    if(k==='search'){const add=demoFinds();JOBS.push(...add);summary=`demo: found ${add.length} new adverts`}
+    else{const a=JOBS.filter(j=>['approved','preparing'].includes(j.status));
+      a.forEach(j=>Object.assign(j,{status:'ready',packet:{...(j.packet||{}),apply_url:j.url,cv_text:'(demo: tailored CV text)',notes:'Demo packet: in real use the agent tailors your CV and drafts the form answers.'},
+        events:[...ev(j,'demo: CV tailored, form answers drafted','agent')]}));
+      summary=`demo: prepared ${a.length}`}
+    set({state:'done',finished_at:now(),summary});status(summary);
+  },6000);
 }
 
 function queueHTML(list){
@@ -492,7 +523,14 @@ const PREFS=[
 ];
 function renderProfile(){
   const V=$('view');V.className='full';const p=PROFILE.prefs||{};
-  V.innerHTML=`<div class="pf"><div><h3>search direction</h3>`+
+  const busy=['waiting','running'].includes(runState('search'));
+  V.innerHTML=`<div class="box" style="max-width:640px;margin-bottom:22px"><h3>find jobs</h3>`+
+    `A search runs by itself every morning at about 7am. To look now, after changing anything below: `+
+    (busy?runInfo('search'):`<a data-run="search">search for jobs now</a>${runInfo('search')?' · '+runInfo('search'):''}`)+
+    `<div class="hint" style="margin-top:6px">How it works: this page leaves a note for your Mac. Within a minute your Mac starts a Claude agent, which `+
+    `searches the web using this profile and adds the adverts that fit to <a data-tab="review">review</a>. A search takes about 10–20 minutes. `+
+    `Your Mac has to be on and online; if it's asleep, the search starts when it wakes.</div></div>`+
+    `<div class="pf"><div><h3>search direction</h3>`+
     `<div class="hint">Tell the sourcing agent where to look, on top of its usual search. It reads this at every daily run.</div>`+
     `<div class="lbl">companies, groups or portfolios to check</div>`+
     `<textarea rows="4" data-pref="focus" placeholder="one per line, e.g.&#10;SC Ventures and the companies it has funded or built&#10;Antler portfolio companies in Singapore">${esc(p.focus||'')}</textarea>`+
@@ -509,12 +547,15 @@ function renderProfile(){
   V.querySelectorAll('[data-pref]').forEach(i=>i.onchange=()=>api.profile({prefs:{...PROFILE.prefs,[i.dataset.pref]:i.value.trim()}}));
   $('basecv').onchange=e=>api.profile({base_cv:e.target.value});
   V.querySelectorAll('[data-forget]').forEach(a=>a.onclick=()=>{const f=[...PROFILE.facts];f.splice(+a.dataset.forget,1);api.profile({facts:f});renderProfile()});
+  V.querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
+  wireRuns(V);
   renderAgent();
 }
 
 /* Agent token: made here, shown once, only its SHA-256 hash is stored (see jobs-agent.sql). */
 async function renderAgent(fresh){
   const A=$('agent');if(!A)return;
+  if(DEMO){A.innerHTML=`<div class="dim">In real use, this is where you make the key your Mac's agents use to read this profile and add adverts. Not available in the demo.</div>`;return}
   let row=null;
   if(!DEMO){const{data,error}=await sb.from('job_agent_tokens').select('created_at,last_used_at').maybeSingle();
     if(error){A.innerHTML=`<div class="dim">Not set up yet: run jobs-agent.sql in the Supabase SQL editor, then reload.</div>`;return}row=data}
@@ -538,28 +579,41 @@ async function renderAgent(fresh){
 /* =====================================================================
    AUTH GATE — same Supabase account as the journal
    ===================================================================== */
-const AU=$('auth'),EM=$('em'),PW=$('pw'),AM=$('amsg');let amode='in';
+// Same sign-in as the journal: one Supabase account, sign in / create account / forgot password / set new password.
+const AU=$('auth'),EM=$('em'),PW=$('pw'),AM=$('amsg');
+let amode='in',recovering=/type=recovery/.test(location.hash);
 function msg(t,ok){AM.textContent=t||'';AM.className=ok?'ok':''}
 function showAuth(m,text){
   amode=m;AU.style.display='block';msg(text||'');PW.value='';
-  $('go').textContent=m==='up'?'create account':'sign in';$('mode').textContent=m==='up'?'I have an account':'create account';
-  $('asub').textContent=m==='up'?'create your account':'jobs · sign in';
-  if(m==='setup'){EM.style.display=PW.style.display='none';$('go').style.display=$('mode').style.display='none';
-    msg(text||'Not connected yet. Fill in config.js with your Supabase project URL and publishable key.')}
-  setTimeout(()=>EM.focus(),30);
+  const go=$('go'),mode=$('mode'),fg=$('forgot');
+  EM.style.display=(m==='recover'||m==='setup')?'none':'block';PW.style.display=m==='setup'?'none':'block';
+  PW.autocomplete=m==='in'?'current-password':'new-password';
+  PW.placeholder=m==='recover'?'new password (8+ characters)':'password';
+  mode.style.display=(m==='recover'||m==='setup')?'none':'inline';fg.style.display=m==='in'?'inline':'none';
+  document.querySelector('#auth .btns').style.display=m==='setup'?'none':'block';
+  go.textContent=m==='up'?'create account':m==='recover'?'set new password':'sign in';
+  mode.textContent=m==='up'?'I have an account':'create account';
+  $('asub').textContent=m==='up'?'create your account':m==='recover'?'choose a new password':m==='setup'?'':'jobs · sign in';
+  if(m==='setup')msg(text||'Not connected yet. Fill in config.js with your Supabase project URL and publishable key.');
+  setTimeout(()=>(m==='recover'?PW:EM).focus(),30);
 }
 async function submit(){
   const email=EM.value.trim(),pw=PW.value;msg('');
-  if(!email){msg('enter your email');return}if(pw.length<8){msg('password must be at least 8 characters');return}
+  if(amode!=='recover'&&!email){msg('enter your email');return}
+  if(pw.length<8){msg('password must be at least 8 characters');return}
   msg('…',true);
   try{
     if(amode==='in'){const{data,error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;await enter(data.user)}
-    else{const{data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
+    else if(amode==='up'){const{data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
       if(data.session)await enter(data.user);else{showAuth('in');msg('Check your email to confirm the account, then sign in.',true)}}
+    else if(amode==='recover'){const{data,error}=await sb.auth.updateUser({password:pw});if(error)throw error;recovering=false;history.replaceState(null,'',location.pathname);await enter(data.user)}
   }catch(err){msg(err.message||'something went wrong')}
 }
 $('go').onclick=submit;[EM,PW].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
 $('mode').onclick=()=>showAuth(amode==='up'?'in':'up');
+$('forgot').onclick=async()=>{const email=EM.value.trim();if(!email){msg('enter your email first');return}
+  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split(/[?#]/)[0]});
+  error?msg(error.message):msg('If that email has an account, a reset link is on its way.',true)};
 async function enter(u){
   user=u;
   try{await api.load()}catch(err){
@@ -572,7 +626,9 @@ async function boot(){
   if(DEMO){$('demo').style.display='block';await api.load();render();return}
   if(!window.SUPABASE_URL||!window.SUPABASE_KEY||!window.supabase){showAuth('setup');return}
   sb=supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY);
+  sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){recovering=true;showAuth('recover')}});
   const{data:{session}}=await sb.auth.getSession();
+  if(recovering){showAuth('recover');return}
   session?await enter(session.user):showAuth('in');
 }
 
@@ -580,6 +636,16 @@ async function boot(){
    DEMO DATA — fictional companies, for trying the flow
    ===================================================================== */
 function sampleProfile(){return{prefs:{apply_email:'you@example.com',titles:'product operations, programme manager',locations:'Melbourne, remote AU',remote:'remote or hybrid',salary_min:'130,000 AUD',must_have:'flexible hours',avoid:'gambling, defence',notes:''},base_cv:'(your CV goes here)',facts:[]}}
+let demoBatch=0;
+function demoFinds(){   // what a pretend search "finds": new made-up adverts each time
+  const b=++demoBatch,at=now(),mk=(i,title,company,fit,why)=>({id:`s${b}-${i}`,status:'proposed',title,company,location:'Melbourne',remote:'hybrid',
+    url:`https://example.com/jobs/s${b}-${i}`,created_at:at,source:'demo search',fit_score:fit,fit_reasons:why,
+    description:'(demo) A made-up advert found by the pretend search. In real use this is the full advert text.',
+    cv_changes:[],questions:[{id:'q1',kind:'application',q:'Earliest start date?',required:true,answer:''}],cover_letter:'Dear hiring team,\n\n(demo cover letter)',
+    events:[{at,who:'agent',text:`found and scored (${fit})`}]});
+  return[mk(1,'Operations Program Manager','Harbourlight Co',83,[{ok:true,text:'title matches your roles'},{ok:true,text:'hybrid, Melbourne'}]),
+         mk(2,'Business Operations Lead','Willowmere Systems',69,[{ok:true,text:'operations leadership'},{ok:false,text:'asks for a fintech background'}])];
+}
 function sampleJobs(){
   const t=h=>new Date(Date.now()-h*36e5).toISOString();
   return[
