@@ -5,7 +5,7 @@ Two parts:
 - **Part A, Prepare** runs on a schedule. For every job the owner said **Y** to, it builds a complete application packet and moves the job to **ready to submit**. It never submits anything.
 - **Part B, Assisted submit** is only for a live chat where the owner asks for it ("submit the BJAK one"). Never on a schedule.
 
-Working folder: the `kalekanten` repo. All commands below run from its root.
+Working folder: the `kalekanten` repo. All commands below run from its root. Follow `agents/fair-pitch.md` too.
 
 ---
 
@@ -24,7 +24,7 @@ If the list is empty, report "nothing approved to prepare" and stop. If a comman
 
 **a. Claim it.** Write `{"status": "preparing"}` to `agents/out/patch-<id>.json`, then run `node agents/jobs-db.mjs update <id> agents/out/patch-<id>.json`. Skip this if it is already `preparing`.
 
-**b. Make sure you know the form.** If `apply_info.checked` is missing, open the application page and fill `apply_info` exactly as described in the "How to apply" section of `agents/sourcing.md`, then save it with an update.
+**b. Make sure you know the form.** If `apply_info.checked` is missing, open the application page and fill `apply_info` exactly as described in the "How to apply" section of `agents/sourcing.md`, then save it with an update. Keep any existing `apply_info.fair` object.
 
 **c. Tailored CV (`cv_text`).** Start from `base_cv`. Apply each entry of `cv_changes` where `keep` is not `false`:
 - Replace the `before` text with `after`, exactly once, keeping the CV's own layout.
@@ -34,7 +34,7 @@ If the list is empty, report "nothing approved to prepare" and stop. If a comman
 
 Change nothing else. The truthfulness rules in `agents/sourcing.md` apply in full: no invented experience, employers, dates, tools, qualifications or numbers.
 
-**d. Cover letter.** Use the job's `cover_letter` as it is now. The owner may have edited it, so don't rewrite it. Only replace `[your name]` with the name at the top of `base_cv`, if it's clearly there. Otherwise add "your name in the cover letter" to `missing`.
+**d. Cover letter.** Use the job's `cover_letter` as it is now. The owner may have edited it, so don't rewrite it. Only replace `[your name]` with the name at the top of `base_cv`, if it's clearly there. Otherwise add "your name in the cover letter" to `missing`. If the letter has hedging or apologies (`fair-pitch.md` §3), don't fix them: list them in `notes` as "cover letter: consider changing '…'" so the owner decides.
 
 **e. Form answers (`form_answers`).** One entry per field in `apply_info.fields`, as `{"<field label>": "<answer>"}`. Take answers in this order:
 1. the owner's answer to the matching question in `questions`
@@ -42,6 +42,8 @@ Change nothing else. The truthfulness rules in `agents/sourcing.md` apply in ful
 3. contact details in `base_cv`, and `prefs.apply_email` for any email field (always use that address for applications)
 
 File fields get `"(upload tailored CV)"` or `"(upload cover letter)"`. Optional fields with nothing true to put in them: leave out. **A required field with no known answer goes in `missing`. Never guess it**, and never invent a salary, notice period, visa status or the like.
+
+Salary fields: only fill them from the owner's own answer. If there is none and `apply_info.fair.pay` exists, put it in `missing` with the suggestion, e.g. `"expected salary (pay guide suggests asking SGD 11,500: market range SGD 9,000–12,000)"`. Never fill in a lower figure than the owner gave, and never use their current salary unless the form requires it and they supplied it.
 
 **f. Save the packet and mark it ready.** Write this to `agents/out/patch-<id>.json`:
 

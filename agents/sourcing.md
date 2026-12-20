@@ -4,6 +4,8 @@ You run once a day. Your job: find a handful of new job adverts that fit the own
 
 Working folder: the `kalekanten` repo. All commands below run from its root.
 
+**Read `agents/fair-pitch.md` first.** It changes how you score, word CV changes and cover letters, and adds a pay guide. It is built on research into how people, women especially, undersell themselves when applying.
+
 ## 1. Read the profile
 
 ```bash
@@ -24,7 +26,7 @@ If the command fails, stop and report the error. If `prefs.titles` is empty, or 
 node agents/jobs-db.mjs list proposed,approved
 ```
 
-For each job whose `apply_info` has no `checked` value, do the "How to apply" step below for it. For **proposed** jobs, also rebuild `questions` under the rules below: keep the same `id` for a question that stays, and drop application questions that aren't on the form. Answers the owner already typed are kept automatically. Then save it. Write `{"apply_info": {…}, "questions": [...], "event": "checked application page"}` to `agents/out/patch-<id>.json` and run:
+For each job whose `apply_info` has no `checked` value, do the "How to apply" step below for it. For **proposed** jobs, also rebuild `questions` under the rules below: keep the same `id` for a question that stays, and drop application questions that aren't on the form. Answers the owner already typed are kept automatically. Keep any existing `apply_info.fair` object as it is. Then save it. Write `{"apply_info": {…}, "questions": [...], "event": "checked application page"}` to `agents/out/patch-<id>.json` and run:
 
 ```bash
 node agents/jobs-db.mjs update <id> agents/out/patch-<id>.json
@@ -71,16 +73,16 @@ For each job, one JSON object:
 | `posted_on`, `deadline` | `YYYY-MM-DD`, only if stated |
 | `source` | where you found it, e.g. `company site`, or the job board's name |
 | `description` | the advert text, cleaned to plain text, max ~4000 chars |
-| `fit_score` | 0–100, honest. 80+ means a strong match on title, location/remote and most must-haves. Pay never changes the score |
+| `fit_score` | 0–100, honest. 80+ means a strong match on title, location/remote and most must-haves. Pay never changes the score. Missing "preferred" or nice-to-have items barely move it: see `fair-pitch.md` §1 |
 | `fit_reasons` | 3–6 items `{ok: true/false, text}`, with the gaps (`ok:false`) included, not only the positives |
 | `cv_changes` | see below |
-| `apply_info` | see "How to apply" below |
+| `apply_info` | see "How to apply" below, plus `fair` (match count, pay guide, advert wording) from `fair-pitch.md` |
 | `questions` | see below |
 | `cover_letter` | see below |
 
 ### CV changes: truthfulness rules (most important)
 
-Suggest 1–5 edits to `base_cv` that make it fit this advert: `{section, before, after, why, keep: null}`.
+Suggest 1–5 edits to `base_cv` that make it fit this advert: `{section, before, after, why, keep: null}`. Up to 2 of them may be underselling fixes from `fair-pitch.md` §2: add `"kind": "undersell"` to those.
 - `before` must be text that actually appears in `base_cv` (or `""` for an addition).
 - **Never invent experience, employers, dates, qualifications, tools or numbers.** Reword, reorder and emphasise what is already there or in `facts`.
 - If the advert wants something the CV doesn't show and `facts` doesn't answer, don't add it. Ask a background question instead (below). If you do suggest an addition that depends on the answer, say so in `why` ("only keep if true").
@@ -112,7 +114,7 @@ Before writing any questions, open the job's **application page** and record wha
 
 ### Cover letter
 
-About 200–280 words, plain text, in the owner's voice (first person, warm, direct, not over-formal). Address it to a named person only if the advert names one, otherwise to the team or hiring manager. Use only true things from `base_cv` and `facts`. End with `Kind regards,` and a new line with `[your name]`. No buzzword soup, and don't repeat the CV line by line: say why this job and why them.
+About 200–280 words, plain text, in the owner's voice (first person, warm, direct, not over-formal). Address it to a named person only if the advert names one, otherwise to the team or hiring manager. Use only true things from `base_cv` and `facts`. End with `Kind regards,` and a new line with `[your name]`. No buzzword soup, and don't repeat the CV line by line: say why this job and why them. Follow `fair-pitch.md` §3: no hedging, apologising for gaps or asking permission.
 
 ## 4. Save
 
@@ -126,4 +128,4 @@ Fix and retry if it complains about a missing field. The database ignores duplic
 
 ## 5. Report
 
-Finish with a short summary: how many found / added, and one line per job (`fit · title · company`). Also list near-misses (fit 50+ but not proposed) with the reason. Name any searches that came up empty, or anything in the profile that made searching hard.
+Finish with a short summary: how many found / added, and one line per job (`fit · title · company · met X of Y`). Also list near-misses (fit 50+ but not proposed) with the reason. Name any searches that came up empty, or anything in the profile that made searching hard.

@@ -65,6 +65,11 @@ textarea{resize:vertical}
 .tag{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:0 4px;border-radius:2px;margin-right:4px;vertical-align:1px}
 .tag.bg{background:#e6eef7;color:#2c5a8c}
 .tag.app{background:#f7e9e6;color:#8c3a2c}
+.tag.us{background:#e9f3ec;color:#2f7d4f}
+/* fair pitch */
+.fair .script{margin-top:4px;padding-left:8px;border-left:2px solid #ddd;color:#444;font-style:italic}
+.chkp{margin-top:6px;font-size:9px;line-height:14px;color:#555}
+.chkp b{color:#8c3a2c;font-weight:700}
 .qa.missing textarea{border-color:#aa002c}
 
 /* decision */
@@ -343,7 +348,46 @@ function adHTML(j){
     (url?`<a href="${url}" target="_blank" rel="noopener noreferrer">open original advert ↗</a>`:'')+
     applyHTML(j.apply_info)+
     ((j.fit_reasons||[]).length?`<div class="lbl">why it was picked</div><div class="reasons">${j.fit_reasons.map(r=>`<div class="${r.ok?'ok':'warn'}">${r.ok?'✓':'!'} ${esc(r.text)}</div>`).join('')}</div>`:'')+
+    fairHTML((j.apply_info||{}).fair)+
     `<div class="lbl">advert</div><div class="box desc">${esc(j.description||'(no description)')}</div>`;
+}
+
+/* fair pitch (agents/fair-pitch.md): requirement match, pay guide, advert wording */
+function fairHTML(f){
+  f=f||{};const m=f.match,p=f.pay,w=f.ad_words||[];
+  if(!(m&&m.total)&&!p&&!w.length)return '';
+  const cm=(m&&m.core_missing)||[],fine=m&&m.total&&m.met/m.total>=.6&&!cm.length;
+  const src=((p&&p.sources)||[]).map(safeUrl).filter(Boolean).map((u,i)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${i+1} ↗</a>`).join(' ');
+  return `<div class="lbl">fair pitch</div><div class="box fair">`+
+    (m&&m.total?`<div><b style="color:#111">you meet ${esc(m.met)} of ${esc(m.total)} listed requirements</b>`+
+      (fine?` <span class="ok">· a normal, competitive application</span>`:'')+`</div>`+
+      (cm.length?`<div class="warn">core gaps: ${esc(cm.join(', '))}</div>`:'')+
+      (m.note?`<div class="dim">${esc(m.note)}</div>`:'')+
+      `<div class="hint">Requirement lists are usually wish lists: people who meet most of the core and 60–70% of the rest get hired.</div>`:'')+
+    (p?`<div style="margin-top:8px"><b style="color:#111">pay guide</b>${p.range?' · market '+esc(p.range):''}${p.median?' · median '+esc(p.median):''}</div>`+
+      (p.ask?`<div>suggested ask: <b style="color:#111">${esc(p.ask)}</b>${p.why_ask?` <span class="dim">· ${esc(p.why_ask)}</span>`:''}</div>`:'')+
+      (p.script?`<div class="script">“${esc(p.script)}”</div><a data-script style="font-size:9px">copy what to say</a>`:'')+
+      (p.basis||src?`<div class="hint">${esc(p.basis||'')}${src?' · sources '+src:''}</div>`:''):'')+
+    (w.length?`<div style="margin-top:8px"><b style="color:#111">advert wording</b> <span class="dim">· leans on: ${esc(w.join(', '))}</span></div>`+
+      `<div class="hint">Information about the culture, not a reason to skip: this wording tends to put women off roles they'd do well.</div>`:'')+
+    `</div>`;
+}
+
+/* underselling check on text you write: gentle hints, never rules */
+const UNDERSELL=[
+  [/\b(?:helped(?: to| with)?|assisted(?: with)?)\b/gi,'say what you did: led, built, ran, decided…'],
+  [/\b(?:was involved in|contributed to|played a part in)\b/gi,'what was your part? name it'],
+  [/\b(?:just|a little|a bit of|some experience|basic knowledge|familiar with)\b/gi,'minimiser: state the level plainly or drop it'],
+  [/\bI (?:think|feel|believe|guess)\b/gi,'hedge: say it directly'],
+  [/\b(?:sorry|although I (?:don't|do not) have|I may not have|despite (?:not having|my lack of)|while I lack)\b/gi,'apologising for a gap: name your closest real experience instead'],
+  [/\b(?:I hope you (?:will|would) consider|I would be grateful|thank you for considering)\b/gi,'asking permission: end on what you bring'],
+];
+function pitchCheck(text){
+  const hits=[],seen=new Set();
+  for(const [re,tip] of UNDERSELL)for(const m of (text||'').matchAll(re)){const k=m[0].toLowerCase();if(!seen.has(k)){seen.add(k);hits.push([m[0],tip])}}
+  if(!hits.length)return (text||'').trim()?`<div class="chkp ok">✓ no underselling phrases spotted</div>`:'';
+  return `<div class="chkp">fair pitch check · hints, keep anything that's accurate:<br>`+
+    hits.slice(0,8).map(([w,t])=>`<b>“${esc(w)}”</b> ${esc(t)}`).join('<br>')+`</div>`;
 }
 
 /* how-to-apply snapshot: what the agent actually saw on the application page */
@@ -369,7 +413,7 @@ function applyHTML(a){
 function cvHTML(j){
   const ch=j.cv_changes||[],qs=j.questions||[],locked=!['proposed','approved'].includes(j.status);
   return `<h3>suggested CV changes</h3>`+
-    (ch.length?ch.map((c,i)=>`<div class="chg ${c.keep===false?'drop':''}"><div class="sec">${esc(c.section)}</div>`+
+    (ch.length?ch.map((c,i)=>`<div class="chg ${c.keep===false?'drop':''}"><div class="sec">${c.kind==='undersell'?'<span class="tag us">say it fully</span>':''}${esc(c.section)}</div>`+
       (c.before?`<div class="before">${esc(c.before)}</div>`:'')+`<div class="after">${esc(c.after)}</div>`+
       (c.why?`<div class="why">${esc(c.why)}</div>`:'')+
       (locked?'':`<div class="act"><a data-keep="${i}" class="${c.keep!==false?'on':''}">✓ keep</a><a data-drop="${i}" class="${c.keep===false?'on':''}">× drop</a></div>`)+`</div>`).join('')
@@ -377,7 +421,7 @@ function cvHTML(j){
     (qs.length?`<div class="lbl" style="margin-top:16px">questions</div>`+qs.map((q,i)=>
       `<div class="qa" data-qi="${i}"><div class="qt"><span class="tag ${q.kind==='background'?'bg':'app'}">${q.kind==='background'?'about you':q.seen_on==='form'?'on the form':q.seen_on==='advert'?'in the advert':'application'}</span>${esc(q.q)}${q.required?' <span class="warn">*</span>':''}</div>`+
       `<textarea rows="2" data-ans="${i}" ${locked?'disabled':''} placeholder="${q.kind==='background'?'your answer is saved to your profile and reused for future CVs':'goes into the application form'}">${esc(q.answer||'')}</textarea></div>`).join(''):'')+
-    `<div class="lbl" style="margin-top:16px">cover letter</div><textarea id="cl" rows="14" ${locked?'disabled':''}>${esc(j.cover_letter||'')}</textarea>`;
+    `<div class="lbl" style="margin-top:16px">cover letter</div><textarea id="cl" rows="14" ${locked?'disabled':''}>${esc(j.cover_letter||'')}</textarea><div id="clchk">${pitchCheck(j.cover_letter)}</div>`;
 }
 
 function decHTML(j){
@@ -417,7 +461,8 @@ function wire(j){
     api.job(j,{questions:qs});
     if(qs[i].kind==='background'&&qs[i].answer)rememberFact(qs[i].q,qs[i].answer,j.company);
     $('dec').innerHTML=decHTML(j);wireDec(j)});
-  const cl=$('cl');if(cl)cl.onchange=()=>api.job(j,{cover_letter:cl.value});
+  const cl=$('cl');if(cl){cl.onchange=()=>api.job(j,{cover_letter:cl.value});cl.oninput=()=>$('clchk').innerHTML=pitchCheck(cl.value)}
+  const sc=V.querySelector('[data-script]');if(sc)sc.onclick=()=>navigator.clipboard.writeText(j.apply_info.fair.pay.script).then(()=>sc.textContent='copied ✓');
   wireDec(j);
 }
 function wireDec(j){
@@ -543,9 +588,10 @@ function renderProfile(){
       :`<div class="dim">Answers to "about you" questions collect here, so agents never ask twice.</div>`)+
     `<div class="lbl" style="margin-top:22px">agent access</div><div id="agent"></div>`+
     `</div><div><h3>base CV</h3><div class="hint" style="margin-bottom:6px">Paste your current CV as plain text. Agents tailor a copy per job; this version stays as you wrote it.</div>`+
-    `<textarea id="basecv" rows="40">${esc(PROFILE.base_cv||'')}</textarea></div></div>`;
+    `<textarea id="basecv" rows="40">${esc(PROFILE.base_cv||'')}</textarea><div id="cvchk">${pitchCheck(PROFILE.base_cv)}</div></div></div>`;
   V.querySelectorAll('[data-pref]').forEach(i=>i.onchange=()=>api.profile({prefs:{...PROFILE.prefs,[i.dataset.pref]:i.value.trim()}}));
   $('basecv').onchange=e=>api.profile({base_cv:e.target.value});
+  $('basecv').oninput=e=>$('cvchk').innerHTML=pitchCheck(e.target.value);
   V.querySelectorAll('[data-forget]').forEach(a=>a.onclick=()=>{const f=[...PROFILE.facts];f.splice(+a.dataset.forget,1);api.profile({facts:f});renderProfile()});
   V.querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
   wireRuns(V);
@@ -653,7 +699,7 @@ function sampleJobs(){
    fit_score:88,fit_reasons:[{ok:true,text:'title matches "product operations"'},{ok:true,text:'hybrid, Melbourne'},{ok:true,text:'salary above your minimum'},{ok:false,text:'asks for SQL: not on your CV yet'}],
    description:'Fernhollow Labs builds scheduling tools for community clinics.\n\nYou will:\n• own the release process across three product squads\n• set up the metrics we run the business on\n• work with support to turn feedback into roadmap input\n\nYou have:\n• 5+ years in product or business operations\n• comfort with SQL or similar\n• calm under competing priorities',
    cv_changes:[{section:'summary',before:'Operations manager with 7 years in logistics.',after:'Operations lead with 7 years running cross-team delivery, now focused on product operations.',why:'Mirrors the advert wording and moves you toward product.',keep:null},
-     {section:'experience · Tidewater Freight',before:'Managed weekly reporting.',after:'Built the weekly KPI pack used by 3 leadership teams; cut reporting time from 2 days to 3 hours.',why:'They want someone who sets up metrics. Numbers are placeholders: check them.',keep:null},
+     {section:'experience · Tidewater Freight',kind:'undersell',before:'Helped with weekly reporting.',after:'Built the weekly KPI pack used by 3 leadership teams; cut reporting time from 2 days to 3 hours.',why:'"Helped with" undersells it if you built it. Only keep if you led this; numbers are placeholders: check them.',keep:null},
      {section:'skills',before:'',after:'SQL (intermediate)',why:'Only keep if true. See question below.',keep:null}],
    questions:[{id:'q1',kind:'background',q:'Have you used SQL at work? Roughly how, and how comfortable are you?',required:false,answer:''},
      {id:'q2',kind:'application',seen_on:'form',q:'Notice period?',required:true,answer:''}],
@@ -661,14 +707,19 @@ function sampleJobs(){
      steps:['Upload CV (PDF)','Cover letter: optional upload or paste','Answer 3 short questions','Voluntary diversity survey (can skip)'],
      fields:[{label:'First / last name, email, phone',required:true,type:'text'},{label:'Resume/CV',required:true,type:'file'},{label:'Cover letter',required:false,type:'file or text'},
        {label:'LinkedIn profile',required:false,type:'url'},{label:'What is your notice period?',required:true,type:'text'},{label:'Are you legally able to work in Australia?',required:true,type:'yes/no'}],
-     notes:'No salary question on this form.'},
+     notes:'No salary question on this form.',
+     fair:{match:{met:7,total:10,core_missing:[],note:'SQL and a product title are listed but not core: a stretch, not a blocker'},
+       pay:{range:'$135–160k + super',median:'$148k',basis:'2 public salary guides and 3 similar adverts in Melbourne (demo figures)',sources:['https://example.com/guide1','https://example.com/guide2'],
+         ask:'$155k + super',why_ask:'advert says "salary negotiable": an invitation to ask near the top',
+         script:'Based on the scope of this role and the market range for product operations leads in Melbourne, I\'m looking for around $155k plus super. I\'m happy to talk about the whole package.'}}},
    cover_letter:'Dear Fernhollow team,\n\nI have spent seven years keeping complicated delivery on track, most recently building the reporting that three leadership teams run on. Product operations is where I want to put that next, and a team building tools for community clinics is the kind of work I want to be part of.\n\n…\n\nKind regards,\n[your name]',events:[{at:t(2),who:'agent',text:'found and scored (88)'}]},
   {id:'d2',status:'proposed',title:'Programme Manager, Digital Services',company:'Copperleaf Health',location:'remote (AU)',remote:'remote',salary:'$135k',posted_on:'2026-11-25',source:'company site',url:'https://example.com/jobs/2',created_at:t(3),
    fit_score:74,fit_reasons:[{ok:true,text:'fully remote'},{ok:true,text:'programme management'},{ok:false,text:'healthcare experience "preferred"'}],
    description:'Lead a programme of four digital projects moving patient services online. Stakeholder-heavy role reporting to the COO.',
    cv_changes:[{section:'summary',before:'Operations manager with 7 years in logistics.',after:'Programme and operations manager who has delivered multi-team change in regulated environments.',why:'Frames logistics compliance as regulated-industry experience.',keep:null}],
    questions:[{id:'q1',kind:'application',q:'Do you have the right to work in Australia?',required:true,answer:''}],
-   cover_letter:'Dear Hiring Manager,\n\n…',events:[{at:t(3),who:'agent',text:'found and scored (74)'}]},
+   apply_info:{fair:{match:{met:5,total:9,core_missing:[],note:'healthcare is "preferred", not required'},ad_words:['competitive','fearless','dominant']}},
+   cover_letter:'Dear Hiring Manager,\n\nAlthough I don\'t have healthcare experience, I have helped with several large programmes and I think I could learn quickly.\n\n…\n\nI hope you will consider my application.\n\nKind regards,\n[your name]',events:[{at:t(3),who:'agent',text:'found and scored (74)'}]},
   {id:'d3',status:'proposed',title:'Operations Analyst',company:'Brightmoss Studio',location:'Melbourne',remote:'on-site',salary:'$105k',posted_on:'2026-11-27',source:'job board',url:'https://example.com/jobs/3',created_at:t(1),
    fit_score:52,fit_reasons:[{ok:false,text:'salary below your minimum'},{ok:false,text:'on-site 5 days'},{ok:true,text:'operations work'}],
    description:'Analyst role supporting the studio\'s finance and ops team.',cv_changes:[],questions:[],cover_letter:'',events:[{at:t(1),who:'agent',text:'found and scored (52)'}]},
