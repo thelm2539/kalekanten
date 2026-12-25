@@ -45,12 +45,13 @@ const PROJECTS = [
   {row:2,col:6,title:'Journal',date:'20.10.2026 · private',href:'journal.html'},
   {row:3,col:1,title:'Job Hunt',date:'30.11.2026 · private',href:'jobs.html'},
   {row:4,col:4,title:'Motor Development',date:'coming soon'},   // placeholder: no href, so no link and its sheet stays grey
+  {row:5,col:6,title:'Where to Move',date:'21.12.2026 · private',href:'move.html'},
 ];
 const paperOf = p => p.row+','+(p.col>1 ? p.col-1 : p.col+1);
 const ROWS = 11, COLS = 7, PITCH = 104, TOP = 175, FRAMES = 8;
 
 /* ---------- nav ---------- */
-const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html']];
+const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html'],['move','move.html']];
 document.getElementById('nav').innerHTML = NAV.map(([t,h]) =>
   `<a href="${h}" class="${h==='index.html'?'current':''}">${t}</a>`).join('<span style="margin-right:4px"> · </span>');
 // keep it on one line like the reference

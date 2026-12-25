@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>Scrapbook / move</title>
+<style>
+body{margin:0;background:#fff;color:#353535;font:10px/16px Verdana,sans-serif;min-height:900px}
+#wrap{position:absolute;left:104px;width:1010px;padding-bottom:80px}
+#logo{height:62px;font:italic 30px/62px "Courier New",monospace;letter-spacing:-1px;color:#222}
+.bar{white-space:nowrap;font-weight:700;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+#nav{margin-top:13px}
+#ctl{margin-top:20px;gap:10px}
+.sep{color:#bbb;font-weight:400}
+a{color:#000;text-decoration:none;font-weight:700;cursor:pointer}
+a:hover{text-decoration:underline}
+a.on{text-decoration:underline}
+a.dim,.dim{color:#999}
+#status{color:#aa002c;font-style:italic;font-weight:400}
+#local{margin-top:14px;padding:6px 10px;background:#fdf6d8;border:1px solid #e9dca0;display:none}
+#view{margin-top:22px}
+h3{font:italic 15px/20px "Courier New",monospace;letter-spacing:-.5px;color:#111;margin:0 0 6px}
+.lbl{font-weight:700;color:#111;margin:16px 0 4px}
+.hint{color:#999;font-size:9px;line-height:14px}
+.box{border:1px solid #ddd;padding:8px 10px;background:#fff}
+.empty{color:#777;max-width:560px;line-height:18px}
+
+/* weights */
+#weights{display:flex;gap:14px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+#weights label{color:#555;white-space:nowrap}
+#weights .warn{color:#aa002c;font-weight:700}
+#weights input{width:38px;border:1px solid #ccc;font:10px Verdana,sans-serif;padding:2px 4px;margin-left:3px}
+
+/* tables */
+table{border-collapse:collapse}
+th{font-weight:700;color:#777;text-align:left;padding:3px 8px 5px 0;border-bottom:1px solid #ddd;white-space:nowrap;font-size:9px}
+td{padding:4px 8px 4px 0;border-bottom:1px solid #f0f0f0;vertical-align:middle;white-space:nowrap}
+tr.drop td{opacity:.4}
+tr.row:hover td{background:#f8f8f5}
+.town b{color:#111}
+.town .sub{color:#888}
+.total{font:bold 14px/16px Verdana,sans-serif;color:#111}
+.sc{display:inline-block;width:56px}
+.sc i{display:block;height:4px;background:#e4e2da;margin-top:2px}
+.sc i b{display:block;height:4px}
+.st a{font-weight:400;color:#bbb;margin-right:5px}
+.st a.on{font-weight:700;color:#000;text-decoration:none}
+
+/* month grid */
+.mg td.c{width:52px;text-align:center;border:1px solid #fff;color:#111}
+.mg th.c{text-align:center}
+.legend{margin:6px 0 12px;color:#777}
+
+/* town detail */
+.det{display:grid;grid-template-columns:640px 340px;gap:30px;align-items:start}
+.det table td,.det table th{padding-right:6px}
+.det td.n,.det th.n{text-align:right;width:34px}
+.spot{border:1px solid #ddd;padding:7px 9px;margin-bottom:8px}
+.spot b{color:#111}
+.tag{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:0 4px;border-radius:2px;margin-left:4px;vertical-align:1px;background:#f7e9e6;color:#8c3a2c}
+.tag.ok{background:#e9f3ec;color:#2f7d4f}
+.tag.mid{background:#f8f0d8;color:#8a6a10}
+.tag.usd{background:#e6eef8;color:#244f80}
+.tag.plain{background:#f2f2f0;color:#888}
+.tag.usd2{background:#f0f4fa;color:#4a6c94}
+.costs td.r,.costs th.r{text-align:right;padding-right:14px}
+.costs td.wrap{white-space:normal;max-width:260px;line-height:14px}
+.costs .total{font-size:12px}
+.kv div{display:flex;justify-content:space-between;border-bottom:1px solid #f0f0f0;padding:2px 0}
+.kv span:first-child{color:#777}
+textarea{width:100%;box-sizing:border-box;border:1px solid #ccc;font:10px/15px Verdana,sans-serif;color:#222;padding:6px 8px;outline:none;resize:vertical}
+textarea:focus{border-color:#000}
+select{border:1px solid #ccc;font:10px Verdana,sans-serif;padding:2px 4px}
+
+/* map view: a light globe with town labels, 3D month columns and floating cards */
+#mv{display:none;position:relative;margin-top:22px;width:max(1010px,calc(100vw - 150px));height:max(840px,calc(100vh - 150px));border-radius:24px;overflow:hidden;background:#fafaf9;
+  font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1c1c1e;-webkit-font-smoothing:antialiased}
+#mv #gl{position:absolute;inset:0}
+#mv .fade{position:absolute;left:0;right:0;bottom:0;height:140px;pointer-events:none;
+  background:linear-gradient(to top,rgba(250,250,249,.97) 0,rgba(250,250,249,.8) 45%,rgba(250,250,249,0) 100%)}
+#mv .top{position:absolute;left:28px;right:28px;top:24px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#mv .pills,#mv .rb{display:flex;gap:8px;pointer-events:auto}
+#mv button{font:inherit;color:inherit;cursor:pointer}
+#mv .pill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(0,0,0,.07);
+  background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:12px;font-weight:500;white-space:nowrap}
+#mv .pill:hover{background:#fff}
+#mv .pill svg{opacity:.7}
+#mv .pill .car{opacity:.45;margin-left:1px}
+#mv .seg{display:flex;height:30px;border-radius:15px;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.07);padding:2px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+#mv .seg button{border:0;background:none;border-radius:13px;padding:0 11px;font-size:12px;font-weight:500;color:#8a8a8e}
+#mv .seg button.on{background:#1c1c1e;color:#fff}
+#mv .round{width:30px;height:30px;border-radius:15px;border:1px solid rgba(0,0,0,.07);background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+#mv .round:hover{background:#fff}
+#mv .round .nn{transform-origin:50% 50%}
+#mv .round.dim .nn{opacity:.55}
+#mv .head{position:absolute;left:340px;top:76px;pointer-events:none;max-width:520px}
+#mv .head .hl{font-size:30px;font-weight:600;letter-spacing:-.6px;line-height:36px}
+#mv .head .hc{color:#8a8a8e;font-size:12px}
+#mv .menu{position:absolute;display:none;z-index:5;min-width:180px;max-height:420px;overflow:auto;padding:6px;border-radius:12px;background:rgba(255,255,255,.98);
+  border:1px solid rgba(0,0,0,.07);box-shadow:0 10px 30px rgba(0,0,0,.10)}
+#mv .menu div{padding:6px 9px;border-radius:7px;font-size:12px;cursor:pointer;white-space:nowrap}
+#mv .menu div:hover{background:#f2f2f0}
+#mv .menu div.on{font-weight:600}
+#mv .menu .grp{color:#8a8a8e;font-size:11px;cursor:default;padding-top:9px}
+#mv .menu .grp:hover{background:none}
+#mv .side{position:absolute;top:68px;bottom:14px;width:302px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:2px 4px 2px 2px;scrollbar-width:thin;box-sizing:border-box}
+#mv .side.l{left:14px}
+#mv .side.r{right:14px}
+#mv .side .card{flex:none}
+#mv .side:empty{display:none}
+#mv .kvs>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:11px;padding:4px 0;border-top:1px solid #f0f0ee}
+#mv .kvs>div>span:first-child{color:#8a8a8e;white-space:nowrap}
+#mv .kvs>div>span:last-child{text-align:right}
+#mv .kvs small{color:#8a8a8e;font-size:10px}
+#mv .kvs a{color:inherit}
+#mv .sw{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px}
+#mv .stack{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;margin:9px 0 6px}
+#mv .stack i{display:block}
+#mv .seg.sm{height:24px;margin-top:9px;display:inline-flex}
+#mv .seg.sm button{font-size:11px;padding:0 9px}
+#mv .lk{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:#f4f4f2;font-size:11.5px;font-weight:600;color:#1c1c1e;text-decoration:none;margin-top:5px}
+#mv .lk:hover{background:#ececea}
+#mv .lk small{display:block;font-weight:400;color:#8a8a8e;font-size:10px;line-height:13px;margin-top:1px}
+#mv .lk svg{flex:none;opacity:.5}
+#mv .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#mv .nums div{background:#f4f4f2;border-radius:9px;padding:6px 6px 5px}
+#mv .nums b{display:block;font-size:15px;font-weight:600}
+#mv .nums small{display:block;font-size:9.5px;line-height:11px;color:#8a8a8e;hyphens:auto}
+#mv .lvl{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:8px;font-size:10px;font-weight:700;color:#fff;background:#c5c5c8}
+#mv .lvl.l1{background:#34c77b}
+#mv .lvl.l2{background:#f5b03c}
+#mv .lvl.l3,#mv .lvl.l4{background:#e5484d}
+#mv .spr{padding:6px 0;border-top:1px solid #f0f0ee;display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:8px}
+#mv .spr:first-of-type{border-top:0;padding-top:0}
+#mv .spr .nm{grid-column:1/3;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mv .spr .n{font-size:18px;font-weight:600;line-height:22px}
+#mv .spr .n small{font-size:10px;color:#8a8a8e;font-weight:400}
+#mv .spr .no{grid-column:1/3;color:#b5b5b8;font-size:10px}
+#mv .sstrip{display:grid;grid-template-columns:repeat(12,9px);gap:2px;align-items:end;height:28px}
+#mv .sstrip i{display:block;border-radius:2px}
+#mv .sstrip i.sel{box-shadow:0 0 0 1.5px #1c1c1e}
+#mv .lgd{display:flex;flex-direction:column;gap:2px;margin-top:7px;font-size:9.5px;color:#8a8a8e}
+#mv .lgd i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.warr{cursor:default;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+#mv .card{pointer-events:auto;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(0,0,0,.06);
+  border-radius:16px;padding:13px 14px 12px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04);box-sizing:border-box}
+#mv .ch{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;margin-bottom:8px}
+#mv .ch span{font-weight:400;color:#8a8a8e;font-size:11px}
+#mv .big{font-size:22px;font-weight:600;letter-spacing:-.4px;line-height:26px}
+#mv .cap{color:#8a8a8e;font-size:11px;margin-top:1px}
+#mv .row1{display:flex;justify-content:space-between;align-items:flex-end}
+#mv .bars{display:flex;gap:5px;align-items:flex-end;height:34px}
+#mv .bars i{display:block;width:9px;border-radius:3px;background:#cfe6fb}
+#mv .bars i.hi{background:#3d9df0}
+#mv .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:11px}
+#mv .tile{background:#f4f4f2;border-radius:10px;padding:7px 8px 6px}
+#mv .tile b{display:block;font-size:11px;font-weight:600;margin-top:3px}
+#mv .tile small{display:block;color:#8a8a8e;font-size:10px;line-height:13px}
+#mv .lolli{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:10px;position:relative}
+#mv .lolli .tgt{position:absolute;left:0;right:0;border-top:1px dashed #d4d4d2}
+#mv .lc{display:flex;flex-direction:column;align-items:center;gap:3px}
+#mv .lc .tr{height:46px;width:9px;border-radius:5px;background:#f0f0ee;display:flex;align-items:flex-end;overflow:hidden}
+#mv .lc .tr i{display:block;width:9px;border-radius:5px}
+#mv .lc .ok{font-size:9px;line-height:12px;width:12px;height:12px;border-radius:6px;text-align:center;color:#fff}
+#mv .lc .ml{font-size:9px;color:#8a8a8e}
+#mv .lc.sel .ml{color:#1c1c1e;font-weight:700}
+#mv .lc.sel .tr{box-shadow:0 0 0 1.5px #1c1c1e}
+#mv .gauge{position:relative;height:12px;border-radius:6px;margin:16px 0 4px;
+  background:linear-gradient(90deg,#2f6fd0 0%,#35b7c9 30%,#59c98a 50%,#f2c14e 75%,#ef7d57 100%)}
+#mv .gauge .rg{position:absolute;top:-3px;bottom:-3px;border:1.5px solid #1c1c1e;border-radius:8px}
+#mv .gauge .mk{position:absolute;top:-7px;width:0;height:26px;margin-left:-1px;border-left:2px solid #1c1c1e}
+#mv .gauge .mk:before,#mv .gauge .mk:after{content:"";position:absolute;left:-6px;border:5px solid transparent}
+#mv .gauge .mk:before{top:-3px;border-top:6px solid #1c1c1e}
+#mv .gauge .mk:after{bottom:-3px;border-bottom:6px solid #1c1c1e}
+#mv .ticks{display:flex;justify-content:space-between;color:#a5a5a8;font-size:9px}
+#mv .foot{color:#8a8a8e;font-size:11px;margin-top:7px}
+#mv .sps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#mv .sp .n{font-size:16px;font-weight:600}
+#mv .sp .nm{font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mv .sp .no{color:#b5b5b8;font-size:10px;margin-top:6px}
+#mv .dots{display:grid;grid-template-columns:repeat(6,7px);gap:3px;margin-top:6px}
+#mv .dots i{width:7px;height:7px;border-radius:4px;display:block}
+#mv .dock{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:2px;padding:4px;border-radius:14px;background:#1c1c1e;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+#mv .dock button{width:34px;height:30px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:#9a9aa0}
+#mv .dock button:hover,#mv .dock button.on{background:#333336;color:#fff}
+#mv .msg{position:absolute;left:28px;bottom:24px;color:#aa002c;font-size:11px}
+/* town and spot labels on the globe */
+.tm{display:flex;align-items:center;gap:5px;cursor:pointer;font:500 11px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1c1c1e}
+.tm .dot{width:9px;height:9px;border-radius:5px;background:#3d9df0;box-shadow:0 0 0 2.5px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.25);flex:none}
+.tm .lb{display:none;align-items:center;gap:4px;padding:4px 7px;border-radius:8px;background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.12);white-space:nowrap}
+.tm.open .lb{display:flex}
+.tm .lb b{font-weight:600;color:#3d9df0}
+.tm.lead .dot{background:#1c1c1e}
+.tm.focus .lb{box-shadow:0 0 0 1.5px #1c1c1e,0 2px 8px rgba(0,0,0,.15)}
+.tm.dropped{opacity:.35}
+.tm.rev{flex-direction:row-reverse}
+.mlab{font:600 9px/1 ui-sans-serif,system-ui,-apple-system,sans-serif;color:#9a9aa0;cursor:default}
+.mlab.on{color:#1c1c1e;font-size:11px}
+.maplibregl-ctrl-attrib{font-size:9px}
+
+/* auth gate (same as jobs) */
+#auth{position:fixed;inset:0;background:#fff;z-index:50;display:none}
+#auth .abox{position:absolute;left:104px;top:150px;width:300px}
+#auth .lg{font:italic 30px/40px "Courier New",monospace;letter-spacing:-1px;color:#222}
+#auth .asub{color:#777;margin:2px 0 18px}
+#auth input{display:block;width:100%;box-sizing:border-box;border:1px solid #ccc;font:11px/16px Verdana,sans-serif;padding:7px 9px;margin-bottom:8px;outline:none}
+#auth input:focus{border-color:#000}
+#auth .btns{margin-top:12px}
+#amsg{min-height:30px;color:#aa002c;font-style:italic;margin:2px 0}
+#amsg.ok{color:#2f7d4f}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="logo">scrapbook</div>
+  <div id="nav" class="bar"><a href="index.html">projects</a><span class="sep">·</span><a href="calendar.html">weather calendar</a><span class="sep">·</span><a href="journal.html">journal</a><span class="sep">·</span><a href="jobs.html">jobs</a><span class="sep">·</span><a class="on">move</a></div>
+  <div id="local"><b>Local preview.</b> Numbers from agents/out/move-data.json on this computer. Statuses, notes and weights are kept in this browser only.</div>
+  <div id="ctl" class="bar"></div>
+  <div id="view"></div>
+  <div id="mv">
+    <div id="gl"></div><div class="fade"></div>
+    <div class="top"><div class="pills" id="mvpills"></div><div class="rb" id="mvbtns"></div></div>
+    <div class="head" id="mvhead"></div>
+    <div class="side l" id="mvleft"></div><div class="side r" id="mvright"></div>
+    <div class="dock" id="mvdock"></div>
+    <div class="menu" id="mvmenu"></div>
+    <div class="msg" id="mvmsg"></div>
+  </div>
+</div>
+<div id="auth"><div class="abox">
+  <div class="lg">scrapbook</div><div class="asub" id="asub">move · sign in</div>
+  <input id="em" type="email" placeholder="email" autocomplete="email">
+  <input id="pw" type="password" placeholder="password" autocomplete="current-password">
+  <div id="amsg"></div>
+  <div class="btns"><a id="go">sign in</a> · <a id="forgot" class="dim">forgot password</a></div>
+</div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* =====================================================================
+   STATE
+   ===================================================================== */
+// move.html?local on this computer: reads agents/out/move-data.json (written by agents/move-data.mjs), no login.
+const LOCAL=new URLSearchParams(location.search).has('local')&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+let sb=null,user=null,PLACES=[],PREFS={},E={},tab='ranking',sel=null,layer='beginner',showDropped=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const NAMES=new Intl.DisplayNames(['en'],{type:'region'});
+const cname=c=>{try{return NAMES.of(c)}catch{return c}};
+const r1=v=>v==null?'–':(Math.round(v*10)/10).toString();
+const sum=a=>(a||[]).reduce((x,y)=>x+(y||0),0);
+const avg=a=>{const b=(a||[]).filter(v=>v!=null);return b.length?b.reduce((x,y)=>x+y,0)/b.length:null};
+const minOf=a=>{const b=(a||[]).filter(v=>v!=null);return b.length?Math.min(...b):null};
+const clamp=x=>x==null||isNaN(x)?null:Math.max(0,Math.min(100,x));
+const compass=d=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(((d%360)+360)%360/22.5)%16];
+function status(t){const s=$('status');if(s)s.textContent=t||''}
+
+/* =====================================================================
+   CRITERIA — each scores a town 0–100; the total is the weighted mean. Weights are % of the score:
+   surf first, cost second, and the two together at least half (the user's rule, 2026-12-21).
+   Fixed scales (not "best in the list"), so adding a town never moves the others.
+   ===================================================================== */
+const CRIT=[
+  {k:'beg',label:'beginner surf',w:17.5,
+   why:'days a year when at least one beginner spot in town is good for 2+ daylight hours in a row. 150 days → 100.',
+   score:p=>p.surf?.beginner?clamp(sum(p.surf.beginner)/150*100):null,
+   raw:p=>p.surf?.beginner?`${Math.round(sum(p.surf.beginner))} good beginner days a year (${p.surf.years})`:'not computed yet'},
+  {k:'int',label:'intermediate surf',w:17.5,
+   why:'days a year when at least one intermediate spot in town is good for 2+ daylight hours in a row. 150 days → 100.',
+   score:p=>p.surf?.intermediate?clamp(sum(p.surf.intermediate)/150*100):null,
+   raw:p=>p.surf?.intermediate?`${Math.round(sum(p.surf.intermediate))} good intermediate days a year (${p.surf.years})`:'not computed yet'},
+  {k:'cost',label:'cost',w:25,
+   why:'a month for the household, in A$, as visitors on the stay length chosen at the top (2–3 or 4–6 months; 6 months or more is priced as back-to-back 4–6 month lets). Rent: a furnished 3-bedroom place about 1 km from the main beach, researched per town. Food: A$1,050 of basics in Australia × the country\'s grocery prices (Numbeo), plus beef and lamb at local prices per kg, × the town\'s factor (1.15 or 1.35 where only small or tourist-priced shops are near). Everything else: A$2,000 in Australia × the country\'s price level (World Bank). A$2,500 → 100, A$8,000 → 0. No school fees. The costs tab has the detail.',
+   score:p=>{const c=costOf(p);return c.total==null?null:clamp((COST.worst-c.total)/(COST.worst-COST.best)*100)},
+   raw:p=>{const c=costOf(p);return c.total==null?c.missing:`about A$${money(c.total)} a month on a ${STAYS[c.stay]} stay: rent A$${money(c.rent)}, food A$${money(c.groc)}, everything else A$${money(c.other)}`}},
+  {k:'safe',label:'safe',w:15,
+   why:'homicides per 100,000 people, country-wide (World Bank). 1 or fewer → 100, 40 → 0, on a log scale. National: local figures come with the research agent.',
+   score:p=>{const e=econ(p.country);return e.hom==null?null:clamp(100*(1-Math.log(Math.max(e.hom,1))/Math.log(40)))},
+   raw:p=>{const e=econ(p.country);return e.hom==null?'no data':`${r1(e.hom)} homicides per 100,000 (${e.homYear})`}},
+  {k:'stable',label:'stable economy',w:10,
+   why:'45% inflation (5-year average: 2% → 100, 50% → 0), 35% currency (value lost against the US dollar over 5 years: none → 100, 60% → 0), 20% growth (5-year median: −1% → 0, 3% → 100).',
+   score:p=>{const e=econ(p.country);if(e.infl==null)return null;
+     const si=clamp(100*(1-Math.log(Math.max(e.infl,2)/2)/Math.log(25))),sf=e.fxLoss==null?50:clamp(100*(1-e.fxLoss/.6)),sg=e.gdp==null?50:clamp((e.gdp+1)/4*100);
+     return .45*si+.35*sf+.2*sg},
+   raw:p=>{const e=econ(p.country);if(e.infl==null)return'no data';
+     return `inflation ${r1(e.infl)}% a year, currency ${e.fxLoss==null?'?':e.fxLoss<=0?'held its value':'lost '+Math.round(e.fxLoss*100)+'%'} vs US$, growth ${r1(e.gdp)}% (5 years: average inflation, median growth)`}},
+  {k:'sun',label:'sun',w:10,
+   why:'model sunshine: half the yearly average h/day, half the darkest month. 6 h → 0, 11 h → 100. The model reads high: compare towns, not hours.',
+   score:p=>{const s=p.climate?.sun;if(!s)return null;const v=.5*avg(s)+.5*minOf(s);return clamp((v-6)/5*100)},
+   raw:p=>p.climate?.sun?`${r1(avg(p.climate.sun))} h/day a year, ${r1(minOf(p.climate.sun))} in the darkest month (model)`:'not computed yet'},
+  {k:'warm',label:'warm water',w:5,
+   why:'sea temperature in the coldest month. 12 °C → 0, 23 °C → 100.',
+   score:p=>{const m=minOf(p.climate?.sea);return m==null?null:clamp((m-12)/11*100)},
+   raw:p=>{const s=p.climate?.sea;return s?`${r1(minOf(s))}–${r1(Math.max(...s.filter(v=>v!=null)))} °C through the year`:'not computed yet'}},
+];
+const WV=2;                                                        // weights version: 2 = % of the score, surf + cost first
+const weights=()=>Object.fromEntries(CRIT.map(c=>[c.k,PREFS.wv===WV?PREFS.weights?.[c.k]??c.w:c.w]));
+const share=(w,ks)=>{const t=sum(Object.values(w));return t?sum(ks.map(k=>w[k]))/t*100:0};
+function scores(p){
+  const w=weights(),s={};let num=0,den=0;
+  for(const c of CRIT){s[c.k]=c.score(p);if(s[c.k]!=null&&w[c.k]>0){num+=w[c.k]*s[c.k];den+=w[c.k]}}
+  s.total=den?num/den:null;return s;
+}
+const scoreColor=v=>v==null?'#ddd':v>=70?'#2f7d4f':v>=45?'#b08a1e':'#aa002c';
+
+/* =====================================================================
+   COST — a month for the household (research.profile), in A$ (no school fees), costed as visitors: tourist visas and a furnished
+   home let for 2–3 or 4–6 months, not a local long lease (the short-stay briefs' direction, 2026-12-21).
+   rent: p.research.cost.short, in local money, researched per town (agents/private/move-seed.json); the long lease
+         (p.research.cost.rent) is shown for comparison
+   food: basics (A$1,050 in Australia × the country's grocery prices × the town's factor) + beef and lamb at local
+         prices per kg, for the amounts set on the costs tab
+   everything else: an Australian baseline × the country's price level (World Bank; Numbeo where it has none)
+   ===================================================================== */
+const COST={basics:1050,other:2000,best:2500,worst:8000};
+const STAYS={'2-3':'2–3 months','4-6':'4–6 months','6+':'6 months or more'};
+const stayKey=()=>STAYS[PREFS.stay]?PREFS.stay:'4-6';
+const MEAT_KG={beef:4,lamb:3};                                     // a month, default; PREFS.meat overrides
+const meatKg=()=>({...MEAT_KG,...(PREFS.meat||{})});
+// Numbeo country table, 2026 mid-year (New York = 100): col = cost of living without rent, groc = groceries
+const NUMBEO={AU:{col:71.4,groc:82.2},CR:{col:56.8,groc:65.4},KR:{col:56.7,groc:72.2},UY:{col:54.0,groc:54.2},ES:{col:51.4,groc:51.9},
+  TW:{col:49.1,groc:67.1},PT:{col:48.7,groc:47.5},JP:{col:47.6,groc:58.2},PA:{col:46.5,groc:53.8},GT:{col:45.4,groc:53.7},AR:{col:44.9,groc:43.8},
+  MX:{col:44.4,groc:49.6},SV:{col:41.6,groc:45.5},CL:{col:38.7,groc:42.4},NI:{col:36.2,groc:43.4},BR:{col:33.1,groc:33.0},PE:{col:32.5,groc:36.5},
+  LK:{col:31.3,groc:43.7},MA:{col:31.2,groc:33.6}};
+// Beef round, A$ a kg: Numbeo country prices, Dec 2026
+const BEEF={AU:21.47,PT:24.94,ES:30.40,MA:18.43,MX:19.95,GT:16.90,SV:14.19,NI:14.44,CR:21.91,PA:15.02,PE:16.49,BR:14.36,UY:17.17,AR:17.95,
+  CL:17.66,LK:15.83,JP:40.19,TW:26.40,KR:51.22};
+// Lamb, local money a kg (leg or bone-in cuts), with how easy it is to find. est = no shop price found
+const CA_LAMB={p:20,c:'USD',a:'scarce: imported (New Zealand, US) at PriceSmart and big supermarkets, rarely in surf towns',s:'estimate: Panama import price about US$13/kg (Tridge, Aug 2026) plus a retail margin',est:1};
+const LAMB={AU:{p:17,c:'AUD',a:'common',s:'Coles whole leg about A$15/kg, half leg about A$19/kg (price trackers, 2026)'},
+  PT:{p:13,c:'EUR',a:'common',s:'Continente frozen leg €12.99/kg'},
+  ES:{p:18.5,c:'EUR',a:'common',s:'whole leg €18.50/kg (Findit, Dec 2026)'},
+  MA:{p:140,c:'MAD',a:'common: the main red meat',s:'Casablanca butchers MAD 130–150/kg (Le360, Nov 2026)'},
+  MX:{p:380,c:'MXN',a:'scarce raw: mostly eaten as barbacoa; imported cuts at Costco and big supermarkets',s:'estimate: no shop price found',est:1},
+  GT:CA_LAMB,SV:CA_LAMB,NI:CA_LAMB,CR:CA_LAMB,PA:CA_LAMB,
+  PE:{p:30,c:'PEN',a:'scarce on the coast, common in the Andes',s:'estimate: Cusco market S/22/kg (La República, Nov 2025), more on the coast',est:1},
+  BR:{p:85,c:'BRL',a:'scarce and dear; more common in the south',s:'estimate: no shop price found',est:1},
+  UY:{p:400,c:'UYU',a:'common',s:'butchers about UYU 400/kg (El Observador)'},
+  AR:{p:17000,c:'ARS',a:'common, Patagonian lamb especially',s:'butchers ARS 14,000–20,000/kg (Neuquén, Comodoro Rivadavia, Córdoba, Nov–Dec 2026)'},
+  CL:{p:14000,c:'CLP',a:'common, best in the south',s:'Jumbo bone-in cuts CLP 11,000–14,000/kg; boneless leg CLP 28,300/kg'},
+  LK:{p:4350,c:'LKR',a:'mutton (mostly goat) is common; true lamb is imported and scarce',s:'Colombo mutton LKR 4,356/kg (Department of Census and Statistics, Jun 2026)'},
+  JP:{p:4000,c:'JPY',a:'scarce outside Hokkaido; imported Australian lamb at Costco and some supermarkets',s:'¥230–650 per 100 g for imported cuts (Costco, online butchers)'},
+  TW:{p:900,c:'TWD',a:'scarce: imported, mostly at Costco',s:'estimate: Costco sells Australian lamb, price not found',est:1},
+  KR:{p:25000,c:'KRW',a:'scarce: imported, from specialty shops and online',s:'online shoulder ₩23,000/kg, racks ₩46,000–54,000/kg (Foodspring)'}};
+// Stay limits and the tax rules for long stays depend on the household's passports, so they live in the private
+// research (research.stay and research.tax on each town, research.profile for the household) and are gathered here
+// when the towns load. tax risk: low = taxes local income only, or 6 months can't make you resident; check = can tax
+// foreign income but a treaty or a partial rule limits it; high = worldwide income, no treaty in force.
+let STAY={},TAX={},PROFILE={};
+function loadRules(){STAY={};TAX={};PROFILE={};
+  for(const p of PLACES){const r=p.research||{};if(r.stay)STAY[p.country]=r.stay;if(r.tax)TAX[p.country]=r.tax;
+    if(r.profile&&(r.profile.at||'')>=(PROFILE.at||''))PROFILE=r.profile}}
+const HH=()=>PROFILE.household||'the household';
+const guests=()=>`adults=${PROFILE.guests?.adults??2}&children=${PROFILE.guests?.children??0}`;
+const RISK={low:['low','ok','taxes local income only, or 6 months can\'t make you resident'],check:['check','mid','can tax foreign income: a treaty with Australia or a partial rule limits it'],high:['high','','taxes worldwide income and has no tax treaty with Australia in force']};
+const MONEY={usd:['US$','usd','the US dollar is the currency'],mixed:['part US$','usd2','rent and tourist prices in US$'],local:['local','plain','local currency']};
+let FX=null;                                                       // units of each currency per A$1 (open.er-api, kept for a day)
+async function loadFX(){
+  try{const c=JSON.parse(localStorage['move-fx']||'null');if(c&&Date.now()-c.at<864e5){FX=c.rates;return}}catch{}
+  const j=await(await fetch('https://open.er-api.com/v6/latest/AUD')).json();
+  if(j.result!=='success')throw new Error(j['error-type']||'no rates');
+  FX=j.rates;try{localStorage['move-fx']=JSON.stringify({at:Date.now(),rates:FX})}catch{}
+}
+const money=x=>x==null?'–':(Math.round(x/10)*10).toLocaleString('en-AU');
+const perAUD=c=>c==='AUD'?1:FX?.[c];
+const toAUD=(v,c)=>{const r=perAUD(c);return v==null||!r?null:v/r};
+function costOf(p,st=stayKey()){
+  const r=p.research?.cost,e=econ(p.country),n=NUMBEO[p.country],au=NUMBEO.AU;
+  const o={src:r,stay:st};
+  if(!r?.short&&!r?.rent)return{...o,missing:'rent not researched yet'};
+  if(r.rent)o.lease=toAUD(r.rent.amount,r.rent.currency);
+  if(r.short){const b=st==='2-3'?r.short.m2_3:r.short.m4_6,c=r.short.currency;
+    o.rentLo=toAUD(b[0],c);o.rentHi=toAUD(b[1],c);o.rent=toAUD((b[0]+b[1])/2,c)}
+  else{o.rent=o.lease;o.rentIsLease=true}
+  o.grRatio=n?n.groc/au.groc:e.pl;o.tier=r.groceries?.tier??1;
+  const kg=meatKg(),L=LAMB[p.country];
+  o.beefKg=BEEF[p.country]??null;o.lambKg=L?toAUD(L.p,L.c):null;o.lamb=L;
+  o.basics=o.grRatio==null?null:COST.basics*o.grRatio*o.tier;
+  o.meat=o.beefKg==null||o.lambKg==null?null:(kg.beef*o.beefKg+kg.lamb*o.lambKg)*o.tier;
+  o.groc=o.basics==null||o.meat==null?null:o.basics+o.meat;
+  o.pl=e.pl??(n?n.col/au.col:null);o.plFrom=e.pl!=null?`World Bank, ${e.plYear}`:'Numbeo';
+  o.other=o.pl==null?null:COST.other*o.pl;
+  o.total=o.rent!=null&&o.groc!=null&&o.other!=null?o.rent+o.groc+o.other:null;
+  if(o.total==null)o.missing=!FX?'exchange rates not loaded yet':o.rent==null?'no exchange rate for the rent\'s currency':'no price data for this country';
+  return o;
+}
+const moneyUse=p=>p.research?.cost?.money||(DOLLARISED.has(p.country)?{use:'usd',note:'uses the US dollar'}:{use:'local',note:'local currency'});
+const stayNeeds=(p,st=stayKey())=>{const s=STAY[p.country];if(!s)return null;const need=st==='2-3'?90:st==='4-6'?150:183;return s.days>=need?null:s.days<60&&st==='2-3'?'extension':'border run'};
+
+/* =====================================================================
+   ECONOMY — World Bank, fetched live in the browser, kept for a day
+   ===================================================================== */
+const WB={infl:'FP.CPI.TOTL.ZG',gdp:'NY.GDP.MKTP.KD.ZG',hom:'VC.IHR.PSRC.P5',fx:'PA.NUS.FCRF',ppp:'PA.NUS.PRVT.PP',pppg:'PA.NUS.PPP'};
+const DOLLARISED=new Set(['SV','PA','EC']);                          // use the US dollar: no exchange rate of their own
+// Taiwan isn't in World Bank data: its own statistics instead. DGBAS (consumer prices; real GDP, 2025 per the central
+// bank's annual report, 2021–23 rounded), central bank (NT$ per US$, yearly average), homicide cases known to police
+// in 2022 (254, national statistics) over 23.3 million people. Checked 2026-12-21.
+const EXTRA={TW:{src:'Taiwan DGBAS and central bank',
+  infl:{2021:1.97,2022:2.95,2023:2.49,2024:2.18,2025:1.66},gdp:{2021:6.6,2022:2.6,2023:1.1,2024:4.84,2025:8.68},
+  fx:{2020:29.55,2021:27.94,2022:29.80,2023:31.15,2024:32.11,2025:31.17},hom:{2022:1.1}}};
+async function loadEconomy(){
+  const codes=[...new Set([...PLACES.map(p=>p.country),'AU'])].filter(c=>!EXTRA[c]).sort();
+  const ck='move-wb-'+codes.join(',');
+  try{const c=JSON.parse(localStorage[ck]||'null');if(c&&Date.now()-c.at<864e5){E=c.data;addExtra();return}}catch{}
+  const data={};
+  await Promise.all(Object.entries(WB).map(async([k,ind])=>{
+    const r=await fetch(`https://api.worldbank.org/v2/country/${codes.join(';')}/indicator/${ind}?format=json&mrv=8&per_page=1000`);
+    const j=await r.json();
+    for(const row of j[1]||[])if(row.value!=null)((data[row.country.id]||={})[k]||={})[row.date]=row.value;
+  }));
+  E=data;try{localStorage[ck]=JSON.stringify({at:Date.now(),data})}catch{}
+  addExtra();
+}
+function addExtra(){for(const[c,x]of Object.entries(EXTRA)){const{src,...d}=x;E[c]=d}}
+const series=o=>Object.keys(o||{}).sort().map(y=>[+y,o[y]]);
+const econCache={};
+function econ(c){
+  if(econCache[c])return econCache[c];
+  const d=E[c]||{},au=E.AU||{},out={};
+  const infl=series(d.infl).slice(-5),gdp=series(d.gdp).slice(-5),hom=series(d.hom).at(-1);
+  out.inflSeries=infl;out.gdpSeries=gdp;
+  out.infl=infl.length?avg(infl.map(x=>x[1])):null;
+  out.gdp=gdp.length?[...gdp.map(x=>x[1])].sort((a,b)=>a-b)[gdp.length>>1]:null;   // median: one rebound year after 2020 shouldn't count as growth
+  if(hom){out.homYear=hom[0];out.hom=hom[1]}
+  const fx=series(d.fx);
+  if(fx.length){const now=fx.at(-1),old=fx.find(([y])=>y===now[0]-5)||fx[0];out.fxLoss=1-old[1]/now[1];out.fxFrom=old[0];out.fxTo=now[0];out.fxSeries=fx}
+  else if(DOLLARISED.has(c))out.fxLoss=0;
+  // price level vs Australia, latest year with both countries' figures
+  const years=[...new Set([...Object.keys(d.ppp||{}),...Object.keys(d.pppg||{})])].sort().reverse();
+  for(const y of years){
+    const ppp=d.ppp?.[y]??d.pppg?.[y],f=d.fx?.[y]??(DOLLARISED.has(c)?1:null),pa=au.ppp?.[y]??au.pppg?.[y],fa=au.fx?.[y];
+    if(ppp&&f&&pa&&fa){out.pl=(ppp/f)/(pa/fa);out.plYear=+y;break}
+  }
+  return econCache[c]=out;
+}
+
+/* =====================================================================
+   STORAGE — Supabase tables move_places + move_profile (see move-schema.sql).
+   Local preview keeps status, notes and weights in localStorage.
+   ===================================================================== */
+const LS={get:k=>{try{return JSON.parse(localStorage['move-local-'+k]||'null')}catch{return null}},set:(k,v)=>localStorage['move-local-'+k]=JSON.stringify(v)};
+const api={
+  async load(){
+    if(LOCAL){
+      const r=await fetch('agents/out/move-data.json',{cache:'no-store'});
+      if(!r.ok)throw new Error('agents/out/move-data.json not found: run node agents/move-data.mjs compute');
+      const j=await r.json(),st=LS.get('status')||{},nt=LS.get('notes')||{};
+      PLACES=j.places.map(p=>{const id=p.country+'|'+p.town;return{...p,id,status:st[id]||'candidate',notes:nt[id]||'',computed_at:j.computed_at}});
+      PREFS=LS.get('prefs')||{};loadRules();return;
+    }
+    const[a,b]=await Promise.all([sb.from('move_places').select('*'),sb.from('move_profile').select('*').maybeSingle()]);
+    if(a.error)throw a.error;if(b.error)throw b.error;
+    PLACES=a.data||[];PREFS=b.data?.prefs||{};loadRules();
+  },
+  async setPlace(p,patch){
+    Object.assign(p,patch);
+    if(LOCAL){for(const k of Object.keys(patch)){const m=LS.get(k)||{};m[p.id]=patch[k];LS.set(k,m)}return}
+    const{error}=await sb.from('move_places').update(patch).eq('id',p.id);
+    if(error){status('not saved: '+error.message);throw error}
+  },
+  async savePrefs(){
+    if(LOCAL){LS.set('prefs',PREFS);return}
+    const{error}=await sb.from('move_profile').upsert({user_id:user.id,prefs:PREFS});
+    if(error)status('not saved: '+error.message);
+  },
+};
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+function render(){
+  const tabs=[['ranking','ranking'],['costs','costs'],['months','month by month'],['map','map'],['about','how it works']];
+  $('mv').style.display=tab==='map'&&PLACES.length?'block':'none';
+  $('ctl').innerHTML=tabs.map(([k,t])=>`<a data-tab="${k}" class="${tab===k?'on':''}">${t}</a>`).join('<span class="sep">·</span>')+
+    (sel&&tab==='town'?`<span class="sep">·</span><a class="on">${esc(sel.town)}</a>`:'')+
+    `<span class="sep">·</span><span class="dim" style="font-weight:400">${PLACES.length} towns</span>`+
+    `<span class="sep">·</span><span class="dim" style="font-weight:400" title="Costs and the cost score are for a stay of this length, as visitors on tourist visas">cost for a stay of</span>`+
+    Object.entries(STAYS).map(([k,t])=>`<a data-stay="${k}" class="${stayKey()===k?'on':''}" style="font-weight:${stayKey()===k?700:400}">${t}</a>`).join('<span class="sep">/</span>')+
+    (LOCAL?'':`<span class="sep">·</span><a id="out" class="dim">sign out</a>`)+`<span id="status"></span>`;
+  $('ctl').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{tab=a.dataset.tab;render()});
+  $('ctl').querySelectorAll('[data-stay]').forEach(a=>a.onclick=()=>{PREFS.stay=a.dataset.stay;api.savePrefs();render();if(tab==='map'&&typeof updateMap==='function')updateMap()});
+  if($('out'))$('out').onclick=signOut;
+  const v=$('view');
+  if(!PLACES.length){v.innerHTML=`<div class="empty">No towns yet. On your Mac run <b>node agents/move-data.mjs all</b>: it adds the starting list, works out climate and surf for each town, and sends it here.</div>`;return}
+  if(tab==='map'){v.innerHTML='';showMap();return}
+  ({ranking:renderRanking,costs:renderCosts,months:renderMonths,town:renderTown,about:renderAbout})[tab](v);
+}
+const visible=()=>PLACES.filter(p=>showDropped||p.status!=='dropped');
+const ranked=()=>visible().map(p=>({p,s:scores(p)})).sort((a,b)=>(b.s.total??-1)-(a.s.total??-1)||(a.p.status==='shortlist'?-1:1));
+function weightBar(){
+  const w=weights();
+  const sc=share(w,['beg','int','cost']),tot=sum(Object.values(w));
+  return `<div id="weights"><span class="dim">weights, % of the score:</span>`+
+    CRIT.map(c=>`<label title="${esc(c.why)}">${c.label}<input type="number" min="0" max="100" step="2.5" data-w="${c.k}" value="${w[c.k]}"></label>`).join('')+
+    `<span class="${sc<50?'warn':'dim'}">surf + cost = ${Math.round(sc)}%${sc<50?' (under half)':''}${Math.abs(tot-100)>.01?` · they add up to ${r1(tot)}, so each counts as its share`:''}</span>`+
+    `<label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label></div>`;
+}
+function bindWeights(v){
+  v.querySelectorAll('[data-w]').forEach(i=>i.onchange=()=>{
+    const n=Math.max(0,Math.min(100,+i.value||0));PREFS.weights={...weights(),[i.dataset.w]:n};PREFS.wv=WV;api.savePrefs();render()});
+  const sd=v.querySelector('#sd');if(sd)sd.onchange=()=>{showDropped=sd.checked;render()};
+}
+function cell(v,raw){return `<span class="sc" title="${esc(raw)}">${v==null?'<span class="dim">–</span>':Math.round(v)}<i><b style="width:${v||0}%;background:${scoreColor(v)}"></b></i></span>`}
+function statusLinks(p){return `<span class="st">`+['candidate','shortlist','dropped'].map(s=>`<a data-st="${s}" data-id="${esc(p.id)}" class="${p.status===s?'on':''}">${s==='candidate'?'maybe':s}</a>`).join('')+`</span>`}
+function bindStatus(v){v.querySelectorAll('[data-st]').forEach(a=>a.onclick=async e=>{e.stopPropagation();const p=PLACES.find(x=>x.id===a.dataset.id);await api.setPlace(p,{status:a.dataset.st});render()})}
+function openTown(id){sel=PLACES.find(p=>p.id===id);tab='town';render();scrollTo(0,0)}
+
+function renderRanking(v){
+  const rows=ranked();
+  v.innerHTML=weightBar()+`<table><tr><th>#</th><th>town</th><th>score</th>${CRIT.map(c=>`<th title="${esc(c.why)}">${c.label}</th>`).join('')}<th>status</th></tr>`+
+    rows.map(({p,s},i)=>`<tr class="row ${p.status==='dropped'?'drop':''}" data-id="${esc(p.id)}" style="cursor:pointer">
+      <td class="dim">${i+1}</td>
+      <td class="town"><b>${esc(p.town)}</b>${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))}</span></td>
+      <td class="total" style="color:${scoreColor(s.total)}">${s.total==null?'–':Math.round(s.total)}</td>
+      ${CRIT.map(c=>`<td>${cell(s[c.k],c.raw(p))}${c.k==='cost'&&costOf(p).total!=null?`<br><span class="sub">A$${money(costOf(p).total)}/mo</span>`:''}</td>`).join('')}
+      <td>${statusLinks(p)}</td></tr>`).join('')+`</table>
+    <p class="hint">Hover a score for the figure behind it, or a column name for how it's scored. Click a town for month-by-month detail and its surf spots.</p>`;
+  bindWeights(v);bindStatus(v);
+  v.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>openTown(r.dataset.id));
+}
+
+/* costs: one row per town, sortable, for the stay length chosen at the top */
+let costSort={k:'total',dir:1};
+const chip=(txt,cls,title)=>`<span class="tag ${cls||''}" style="margin:0" title="${esc(title||'')}">${esc(txt)}</span>`;
+const LINKS={
+  beef:[['Numbeo country prices, beef round (A$)','https://www.numbeo.com/cost-of-living/country_price_rankings?itemId=121&displayCurrency=AUD']],
+  lamb:[['Continente (Portugal)','https://www.continente.pt/produto/perna-de-borrego-congelada-continente-continente-7483600.html'],
+    ['Findit (Spain)','https://finditapp.es/product/37197/pierna-de-cordero-entera-kg'],
+    ['Le360 (Morocco)','https://fr.le360.ma/societe/casablanca-la-viande-reste-chere-le-kilo-dagneau-atteint-150-dirhams-chez-les-bouchers_BMUNI6BMLBBZFIIJY74DG4SW7A/'],
+    ['Jumbo (Chile)','https://www.jumbo.cl/carnes-y-pescados/cerdo-y-cordero/cordero'],
+    ['El Observador (Uruguay)','https://www.elobservador.com.uy/agro/llegan-las-fiestas-y-hay-referencias-precios-carnicerias-tradicionales-lechon-cordero-pollo-y-asado-n6027323'],
+    ['Noticias NQN (Argentina)','https://www.noticiasnqn.com.ar/noticias/2026/11/27/362583-cuanto-costara-el-cordero-para-esta-navidad'],
+    ['Sri Lanka retail prices, Jun 2026','https://www.statistics.gov.lk/Resource/en/InflationAndPrices/retail/DCSB-WRP-2026-06-W4.pdf'],
+    ['The Meat Guy (Japan)','https://www.themeatguy.jp/ja/l010.html'],
+    ['Foodspring (Korea)','https://www.foodspring.co.kr/goods/detail/1159550'],
+    ['La República (Peru)','https://larepublica.pe/economia/2025/11/19/precio-de-canasta-basica-hoy-en-mercados-del-peru-cuanto-cuestan-pollo-papa-huevo-y-otros-alimentos-hnews-533406'],
+    ['Tridge, Panama lamb imports','https://www.tridge.com/market-overview/lamb-mutton/PA']],
+  stay:[['Smartraveller destinations','https://www.smartraveller.gov.au/destinations'],
+    ['Mexico News Daily on 180-day stays','https://mexiconewsdaily.com/news/a-mexican-visitors-permit-no-longer-guarantees-a-180-day-stay/'],
+    ['EY on the Korea K-ETA waiver','https://globaltaxnews.ey.com/news/2026-0101-korea-extends-temporary-electronic-travel-authorization-exemption-until-31-december-2026'],
+    ['GOV.UK on Morocco','https://www.gov.uk/foreign-travel-advice/morocco/entry-requirements']],
+  tax:[['PwC Worldwide Tax Summaries','https://taxsummaries.pwc.com'],
+    ['ATO list of tax treaties','https://www.ato.gov.au/about-ato/international-tax-agreements/income-tax-treaties'],
+    ['ATO residency tests','https://www.ato.gov.au/individuals-and-families/coming-to-australia-or-going-overseas/your-tax-residency'],
+    ['Treasury on the Portugal treaty','https://treasury.gov.au/media-release/portugal-tax-treaty'],
+    ['PwC on Australia and Brazil','https://taxsummaries.pwc.com/Australia/Individual/Foreign-tax-relief-and-tax-treaties'],
+    ['EY on El Salvador\'s 2024 reform','https://www.ey.com/en_gl/technical/tax-alerts/2024-0695-el-salvadors-legislative-assembly-approves-reform-to-income-tax-law-exempting-foreign-source-income'],
+    ['Uruguay XXI tax system 2026','https://www.uruguayxxi.gub.uy/en/invest/investors-guide/tax-system-2026/download/'],
+    ['PwC on Taiwan','https://taxsummaries.pwc.com/Taiwan/Individual/Taxes-on-personal-income']],
+};
+const linkList=a=>a.map(([t,u])=>`<a class="dim" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(' · ');
+function renderCosts(v){
+  const st=stayKey(),kg=meatKg();
+  const rows=visible().map(p=>({p,c:costOf(p),m:moneyUse(p),t:TAX[p.country],s:STAY[p.country],need:stayNeeds(p)}));
+  const key={town:r=>r.p.town,money:r=>({usd:0,mixed:1,local:2})[r.m.use],stay:r=>-(r.s?.days||0),rent:r=>r.c.rent,food:r=>r.c.groc,
+    other:r=>r.c.other,total:r=>r.c.total,tax:r=>({low:0,check:1,high:2})[r.t?.risk]}[costSort.k];
+  rows.sort((a,b)=>{const x=key(a),y=key(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return(x<y?-1:x>y?1:0)*costSort.dir});
+  const th=(k,t,title,cls)=>`<th data-sort="${k}" class="${cls||''}" title="${esc(title||'')}" style="cursor:pointer">${t}${costSort.k===k?(costSort.dir>0?' ▲':' ▼'):''}</th>`;
+  const countries=[...new Set(rows.map(r=>r.p.country))].filter(c=>TAX[c]).sort((a,b)=>cname(a).localeCompare(cname(b)));
+  const usd=rows.filter(r=>r.m.use!=='local');
+  v.innerHTML=`<div id="weights"><span class="dim">a month for ${esc(HH())}, in A$, as visitors staying</span><b>${STAYS[st]}</b><span class="dim">(change it at the top) · meat a month:</span>
+      <label>beef<input type="number" min="0" max="30" step="0.5" data-kg="beef" value="${kg.beef}"> kg</label>
+      <label>lamb<input type="number" min="0" max="30" step="0.5" data-kg="lamb" value="${kg.lamb}"> kg</label>
+      <label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label></div>
+    <table class="costs"><tr>${th('town','town')}${th('money','money','US$: the US dollar is the currency. Part US$: rent and tourist prices quoted in US$, local money in shops.')}${th('stay','tourist stay','days per entry'+(PROFILE.passports?' on an '+PROFILE.passports:'')+', and whether this stay length needs a border run or an extension')}${th('rent','rent','middle of the range for a furnished 3-bedroom let of this length; range and long lease below','r')}${th('food','food','basics plus beef and lamb; A$ a kg below','r')}${th('other','everything else','power, transport, phone, eating out, health','r')}${th('total','total','','r')}${th('tax','tax at 6+ months','if you stay 6 months or more. '+Object.values(RISK).map(r=>r[0]+': '+r[2]).join('. '))}</tr>`+
+    rows.map(({p,c,m,t,s,need})=>{const M=MONEY[m.use]||MONEY.local,R=RISK[t?.risk];
+      return `<tr class="row ${p.status==='dropped'?'drop':''}" data-id="${esc(p.id)}" style="cursor:pointer">
+      <td class="town"><b>${esc(p.town)}</b>${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(cname(p.country))}</span></td>
+      <td>${chip(M[0],M[1],m.note)}</td>
+      <td title="${esc(s?[s.t,...(s.notes||[])].filter(Boolean).join('; '):'')}">${s?s.days+' days':'–'}${need?`<br>${chip(need,'mid')}`:''}${s?.sub?`<br><span class="sub">${esc(s.sub)}</span>`:''}</td>
+      <td class="r"><b>${money(c.rent)}</b><br><span class="sub">${c.rentLo!=null?money(c.rentLo)+'–'+money(c.rentHi):'long lease'}${c.lease!=null&&!c.rentIsLease?` · lease ${money(c.lease)}`:''}</span></td>
+      <td class="r" title="${esc(c.lamb?'lamb: '+c.lamb.a:'')}"><b>${money(c.groc)}</b><br><span class="sub">beef ${c.beefKg==null?'–':r1(c.beefKg)} · lamb ${c.lambKg==null?'–':r1(c.lambKg)}${c.lamb&&/^scarce|mutton/.test(c.lamb.a)?'*':''} /kg</span></td>
+      <td class="r">${money(c.other)}</td>
+      <td class="r total">${money(c.total)}</td>
+      <td title="${esc(t?`resident after ${t.res}; taxes ${t.base}; treaty with Australia: ${t.treaty}`:'')}">${R?chip(R[0],R[1],R[2]):'–'}${t?`<br><span class="sub">${esc(t.base.split(/[;:,(]/)[0])}</span>`:''}</td></tr>`}).join('')+`</table>
+    <p class="hint">Rent is the middle of the town's range for a furnished 3-bedroom let of ${STAYS[st]}${st==='6+'?' (priced as back-to-back 4–6 month lets)':''}, with the range and the long-lease rent below it. Food is A$${money(COST.basics)} of basics at Australian prices × the country's grocery prices × the town's factor, plus ${kg.beef} kg of beef and ${kg.lamb} kg of lamb at local prices (A$ a kg shown; * = lamb is scarce or it's mostly goat). Everything else is A$${money(COST.other)} × the country's price level. Converted at today's exchange rates. Not included: flights, visas, a car, school fees. ${usd.length} of ${rows.length} towns price rent in US dollars, so they get dearer when the Australian dollar falls. Click a town for its sources.</p>
+    <div class="lbl">tax if you stay 6 months or more</div>
+    <p class="hint" style="max-width:820px">${esc(PROFILE.tax_note||'')}</p>
+    <table class="costs"><tr><th>country</th><th>you become tax resident after</th><th>what it taxes</th><th>treaty with Australia</th><th>risk</th></tr>`+
+    countries.map(cc=>{const t=TAX[cc],R=RISK[t.risk];return `<tr><td><b>${esc(cname(cc))}</b></td><td class="wrap">${esc(t.res)}</td><td class="wrap">${esc(t.base)}</td><td class="wrap">${esc(t.treaty)}</td><td>${chip(R[0],R[1],R[2])}</td></tr>`}).join('')+`</table>
+    <p class="hint">Risk: ${Object.values(RISK).map(r=>`<b>${r[0]}</b> ${esc(r[2])}`).join('. ')}. Rules checked 21 Dec 2026 from tax firm summaries, not the laws themselves.</p>
+    <div class="lbl">sources</div>
+    <p class="hint" style="max-width:900px"><b>Beef:</b> ${linkList(LINKS.beef)}<br><b>Lamb:</b> ${linkList(LINKS.lamb)}<br><b>Stay limits:</b> ${linkList([...LINKS.stay,...(PROFILE.sources_stay||[])])}<br><b>Tax:</b> ${linkList(LINKS.tax)}<br><b>Rents:</b> on each town's page. Short-stay rents for 14 towns come from the two short-stay briefs; most listing sites block automated reading, so many figures come from search results and are marked "estimate" where no listing fit.</p>`;
+  v.querySelectorAll('[data-sort]').forEach(h=>h.onclick=()=>{const k=h.dataset.sort;costSort=costSort.k===k?{k,dir:-costSort.dir}:{k,dir:1};render()});
+  v.querySelectorAll('[data-kg]').forEach(i=>i.onchange=()=>{PREFS.meat={...meatKg(),[i.dataset.kg]:Math.max(0,Math.min(30,+i.value||0))};api.savePrefs();render()});
+  const sd=v.querySelector('#sd');if(sd)sd.onchange=()=>{showDropped=sd.checked;render()};
+  v.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>openTown(r.dataset.id));
+}
+
+/* month grid */
+const wetsuit=t=>t==null?'':t>=25?'none':t>=22?'rash vest':t>=19?'2 mm':t>=16?'3/2':t>=13?'4/3':t>=10?'5/4 + boots':'6/5 + hood';
+const LAYERS={
+  beginner:{label:'good beginner days',get:p=>p.surf?.beginner,fmt:v=>Math.round(v),lo:0,hi:20,col:[47,125,79]},
+  intermediate:{label:'good intermediate days',get:p=>p.surf?.intermediate,fmt:v=>Math.round(v),lo:0,hi:20,col:[47,125,79]},
+  sun:{label:'sun h/day (model, reads high)',get:p=>p.climate?.sun,fmt:r1,lo:5,hi:12,col:[214,150,0]},
+  sea:{label:'sea °C',get:p=>p.climate?.sea,fmt:r1,lo:12,hi:27,col:[44,110,170],sub:wetsuit},
+  tmax:{label:'daytime high °C',get:p=>p.climate?.tmax,fmt:r1,lo:12,hi:32,col:[200,80,40]},
+  rain:{label:'rain mm a month',get:p=>p.climate?.rain,fmt:v=>Math.round(v),lo:0,hi:200,col:[90,90,160]},
+};
+function shade(L,v){if(v==null)return'#fafafa';const t=Math.max(0,Math.min(1,(v-L.lo)/(L.hi-L.lo)));const[r,g,b]=L.col;return `rgba(${r},${g},${b},${.08+t*.6})`}
+function renderMonths(v){
+  const L=LAYERS[layer];
+  v.innerHTML=`<div class="bar" style="margin-bottom:10px">show `+Object.entries(LAYERS).map(([k,x])=>`<a data-l="${k}" class="${layer===k?'on':''}" style="font-weight:${layer===k?700:400}">${x.label}</a>`).join('<span class="sep">·</span>')+`</div>
+    <table class="mg"><tr><th>town</th>${MON.map(m=>`<th class="c">${m}</th>`).join('')}<th class="c">year</th></tr>`+
+    ranked().map(({p})=>{const a=L.get(p)||[];const yr=layer==='beginner'||layer==='intermediate'||layer==='rain'?Math.round(sum(a)):r1(avg(a));
+      return `<tr class="row" data-id="${esc(p.id)}" style="cursor:pointer"><td class="town"><b>${esc(p.town)}</b> <span class="sub">${esc(p.country)}</span></td>`+
+      MON.map((_,m)=>`<td class="c" style="background:${shade(L,a[m])}" title="${esc(p.town)}, ${MON[m]}${L.sub&&a[m]!=null?': '+wetsuit(a[m]):''}">${a[m]==null?'':L.fmt(a[m])}${L.sub&&a[m]!=null?`<br><span class="hint">${L.sub(a[m])}</span>`:''}</td>`).join('')+
+      `<td class="c"><b>${a.length?yr:''}</b></td></tr>`}).join('')+`</table>
+    <p class="hint">Good days: average per month over ${esc(PLACES.find(p=>p.surf?.years)?.surf.years||'2022–2025')}, any spot in town, 2+ daylight hours in a row inside the rules. Wetsuits by sea temperature are a rule of thumb.</p>`;
+  v.querySelectorAll('[data-l]').forEach(a=>a.onclick=()=>{layer=a.dataset.l;render()});
+  v.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>openTown(r.dataset.id));
+}
+
+/* one town */
+function renderTown(v){
+  const p=sel;if(!p){tab='ranking';return render()}
+  const s=scores(p),c=p.climate||{},su=p.surf||{},e=econ(p.country);
+  const row=(label,a,fmt=r1,sub)=>`<tr><td>${label}</td>${MON.map((_,m)=>`<td class="n">${a?.[m]==null?'':fmt(a[m])}${sub&&a?.[m]!=null?`<br><span class="hint">${sub(a[m])}</span>`:''}</td>`).join('')}</tr>`;
+  const spots=(p.spots||[]).map(sp=>{const d=su.spots?.[sp.id]||{};
+    return `<div class="spot"><b>${esc(sp.name)}</b>${sp.checked?'<span class="tag ok">checked</span>':'<span class="tag">not checked yet</span>'}
+      <div class="dim">faces ${compass(sp.facing)} (${sp.facing}°) · ${esc((sp.levels||[]).join(' + '))} · ${esc(sp.bottom||'')}${sp.exposure!=null&&sp.exposure<1?` · sheltered (${Math.round(sp.exposure*100)}% of swell)`:''}${sp.best_tide?' · best tide '+esc(sp.best_tide):''}
+      · <a class="dim" href="https://www.openstreetmap.org/?mlat=${sp.lat}&mlon=${sp.lon}#map=15/${sp.lat}/${sp.lon}" target="_blank" rel="noopener">map</a></div>
+      ${sp.notes?`<div>${esc(sp.notes)}</div>`:''}
+      ${d.grid?`<div class="hint">wave model point ${d.grid.map(x=>x.toFixed(2)).join(', ')}${d.step_deg?` (moved ${d.step_deg}° out to sea)`:''}</div>`:'<div class="hint">no wave data yet</div>'}</div>`}).join('');
+  const spotRows=(p.spots||[]).map(sp=>{const d=su.spots?.[sp.id];if(!d)return'';
+    return (d.beginner?row(`${esc(sp.name)}: beginner days`,d.beginner,x=>Math.round(x)):'')+(d.intermediate?row(`${esc(sp.name)}: intermediate days`,d.intermediate,x=>Math.round(x)):'')+
+      row(`${esc(sp.name)}: typical wave m`,d.size)+row(`${esc(sp.name)}: % hours onshore wind`,d.onshore,x=>x)}).join('');
+  v.innerHTML=`<div class="det"><div>
+    <h3>${esc(p.town)}</h3><div class="dim">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))} · ${statusLinks(p)}</div>
+    <div class="lbl">month by month <span class="hint">(${esc(c.years||'')}; sea ${esc(c.sea_years||'')})</span></div>
+    <table><tr><th></th>${MON.map(m=>`<th class="n">${m}</th>`).join('')}</tr>
+      ${row('good beginner days',su.beginner,x=>Math.round(x))}${row('good intermediate days',su.intermediate,x=>Math.round(x))}
+      ${row('sun h/day (model)',c.sun)}${row('daytime high °C',c.tmax)}${row('rain mm',c.rain,x=>Math.round(x))}${row('rain days',c.rain_days,x=>Math.round(x))}
+      ${row('sea °C',c.sea,r1,wetsuit)}</table>
+    <div class="lbl">each spot</div><table><tr><th></th>${MON.map(m=>`<th class="n">${m}</th>`).join('')}</tr>${spotRows||'<tr><td class="dim">not computed yet</td></tr>'}</table>
+    <p class="hint">Typical wave = median daylight wave height reaching the spot (model height after the beach's angle and shelter, not face height). Onshore = wind from the sea above 15 km/h.</p>
+    <div class="lbl">notes</div><textarea id="notes" rows="4" placeholder="your notes on this town">${esc(p.notes||'')}</textarea>
+  </div><div>
+    <div class="lbl" style="margin-top:0">score ${s.total==null?'–':Math.round(s.total)}</div>
+    <div class="kv">${CRIT.map(cr=>`<div title="${esc(cr.why)}"><span>${cr.label}</span><span><b style="color:${scoreColor(s[cr.k])}">${s[cr.k]==null?'–':Math.round(s[cr.k])}</b></span></div><div class="hint" style="border:0;display:block">${esc(cr.raw(p))}</div>`).join('')}</div>
+    <div class="lbl">surf spots</div>${spots||'<div class="dim">none yet</div>'}
+    ${costBlock(p)}
+    <div class="lbl">economy (${esc(cname(p.country))}, ${esc(EXTRA[p.country]?.src||'World Bank')})</div>
+    ${econTable(p.country,e)}
+    <div class="kv" style="margin-top:6px">
+      <div><span>prices vs Australia</span><span>${(c=>c.pl==null?'–':Math.round(c.pl*100)+'% ('+c.plFrom+')')(costOf(p))}</span></div>
+      <div><span>homicides per 100,000</span><span>${e.hom==null?'–':r1(e.hom)+' ('+e.homYear+')'}</span></div>
+    </div>
+    <p class="hint">Data computed ${p.computed_at?new Date(p.computed_at).toLocaleDateString('en-AU'):'–'} by agents/move-data.mjs.</p>
+  </div></div>`;
+  bindStatus(v);
+  const n=$('notes');n.onchange=()=>api.setPlace(p,{notes:n.value}).then(()=>status('saved'),()=>{});
+}
+
+function costBlock(p){
+  const c=costOf(p),r=c.src;
+  if(!r?.short&&!r?.rent)return `<div class="lbl">a month, ${esc(HH())}</div><div class="dim">rent not researched yet</div>`;
+  const S=r.short,R=r.rent,L=c.lamb,kg=meatKg(),m=moneyUse(p),M=MONEY[m.use]||MONEY.local,st=STAY[p.country],t=TAX[p.country],need=stayNeeds(p),RK=RISK[t?.risk];
+  const n=v=>Math.round(v).toLocaleString('en-AU');
+  const band=(b,cur)=>`A$${money(toAUD(b[0],cur))}–${money(toAUD(b[1],cur))} (${n(b[0])}–${n(b[1])} ${cur})`;
+  const H=t=>`<div class="hint" style="border:0;display:block">${t}</div>`;
+  return `<div class="lbl">a month, ${esc(HH())}, staying ${STAYS[c.stay]} <span class="hint">(A$)</span></div>
+    <div class="kv">
+      <div><span>rent, furnished, 3 bedrooms near the beach</span><span><b>${money(c.rent)}</b></span></div>
+      ${S?H(`2–3 months ${band(S.m2_3,S.currency)}<br>4–6 months ${band(S.m4_6,S.currency)}${S.peak?`<br>dearest ${esc(S.peak)}`:''}${S.basis==='estimate'?' <span class="tag" style="margin:0">estimate</span>':''}<br>${esc(S.source||'')}`):H('short-stay rent not researched yet: long lease used')}
+      ${R?H(`long lease, for comparison: A$${money(c.lease)} (${n(R.amount)} ${esc(R.currency)}) · ${esc(R.source||'')}`):''}
+      <div><span>food</span><span><b>${money(c.groc)}</b></span></div>
+      ${H(`basics A$${money(c.basics)}: A$${money(COST.basics)} in Australia × ${c.grRatio==null?'–':Math.round(c.grRatio*100)+'%'} country prices${c.tier!==1?` × ${c.tier} town factor`:''}${r.groceries?.note?' · '+esc(r.groceries.note):''}`)}
+      ${H(`meat A$${money(c.meat)}: ${kg.beef} kg beef at A$${r1(c.beefKg)}/kg + ${kg.lamb} kg lamb at A$${r1(c.lambKg)}/kg${c.tier!==1?' × town factor':''}`)}
+      ${L?H(`lamb: ${esc(L.a)}. ${esc(L.s)}${L.est?' <span class="tag" style="margin:0">estimate</span>':''}`):''}
+      <div><span>everything else</span><span><b>${money(c.other)}</b></span></div>
+      ${H(`power, transport, phone, eating out, health: A$${money(COST.other)} in Australia × ${c.pl==null?'–':Math.round(c.pl*100)+'%'} price level (${esc(c.plFrom)})`)}
+      <div><span><b>total</b></span><span><b>${money(c.total)}</b></span></div>
+    </div>
+    <div class="kv" style="margin-top:8px">
+      <div><span>money</span><span>${chip(M[0],M[1])}</span></div>${H(esc(m.note))}
+      <div><span>tourist stay</span><span>${st?st.days+' days a stay':'–'}${need?' '+chip(need,'mid'):''}</span></div>
+      ${st?H(esc([st.t,...(st.notes||[])].filter(Boolean).join('; ')+(PROFILE.passports?'. '+PROFILE.passports+'.':''))):''}
+      <div><span>tax at 6 months or more</span><span>${RK?chip(RK[0],RK[1],RK[2]):'–'}</span></div>
+      ${t?H(`resident after ${esc(t.res)}<br>taxes ${esc(t.base)}<br>tax treaty with Australia: ${esc(t.treaty)}`):''}
+    </div>
+    <p class="hint">${esc(PROFILE.tax_note||'')}</p>
+    <p class="hint">Rents checked ${esc(r.date||'')}; converted at today's rate. Not included: flights, visas, a car, school fees.</p>`;
+}
+function econTable(c,e){
+  const ys=[...new Set([...(e.inflSeries||[]),...(e.gdpSeries||[]),...(e.fxSeries||[])].map(x=>x[0]))].sort().slice(-5);
+  if(!ys.length)return'<div class="dim">no data</div>';
+  const val=(s,y,f)=>{const x=(s||[]).find(z=>z[0]===y);return x?f(x[1]):''};
+  const fx=v=>v<10?r1(v):Math.round(v).toLocaleString('en-AU');
+  return `<table><tr><th></th>${ys.map(y=>`<th class="n">${y}</th>`).join('')}</tr>
+    <tr><td>inflation %</td>${ys.map(y=>`<td class="n">${val(e.inflSeries,y,r1)}</td>`).join('')}</tr>
+    <tr><td>growth %</td>${ys.map(y=>`<td class="n">${val(e.gdpSeries,y,r1)}</td>`).join('')}</tr>
+    <tr><td>per US$</td>${DOLLARISED.has(c)?`<td colspan="${ys.length}" class="dim">uses the US dollar</td>`:ys.map(y=>`<td class="n">${val(e.fxSeries,y,fx)}</td>`).join('')}</tr></table>`;
+}
+
+/* =====================================================================
+   MAP — a light globe (MapLibre, OpenFreeMap "Positron" style). Town labels show good surf days for the
+   chosen month and level; picking a town flies in, and each surf spot grows a 4×3 block of 3D columns,
+   one per month (the chosen month in blue). The four cards always describe one town: the one you
+   picked, the one under the pointer, or the leader on the ranking.
+   ===================================================================== */
+const ML_VER='6.23.0',ML_URL=`https://cdn.jsdelivr.net/npm/maplibre-gl@${ML_VER}/dist/maplibre-gl.mjs`,ML_CSS=`https://cdn.jsdelivr.net/npm/maplibre-gl@${ML_VER}/dist/maplibre-gl.css`;
+const MAP_STYLE='https://tiles.openfreemap.org/styles/positron';
+const WORLD={center:[-46,4],zoom:1.9,pitch:0,bearing:0,padding:{top:40,bottom:40,left:320,right:320}};
+const TOWNPAD={top:220,bottom:90,left:330,right:330};    // headroom above for the columns, the panels at the sides
+const GOOD=10;                                         // a good month: 10+ good days
+const MONTHS='January February March April May June July August September October November December'.split(' ');
+const SPOTC=['#3d8fe0','#f0a53c','#e0569b'];
+const BLUE='#4aa8f0',PALE='#eef1f4';
+const flag=cc=>String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0)));
+const byId=id=>PLACES.find(p=>p.id===id);
+const M={month:null,level:'beginner',focus:null,hover:null};
+let ml=null,map=null,mapReady=false,townMk=new Map(),spotMk=[];
+const ICON={
+  clock:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/></svg>',
+  globe:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4"/></svg>',
+  car:'<svg class="car" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3.5l3 3 3-3"/></svg>',
+  open:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3L7 9"/></svg>',
+  list:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>',
+  grid:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+  info:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8h.01"/></svg>',
+  north:'<svg class="nn" width="16" height="16" viewBox="0 0 16 16"><path d="M8 1.6L10.5 8H5.5z" fill="#e5484d"/><path d="M8 14.4L10.5 8H5.5z" fill="#c5c5c8"/></svg>',
+};
+// the compass needle points to north as the map turns; the button turns the map back to north
+const northAt=()=>{const b=$('mvnorth'),d=map?map.getBearing():0;if(!b)return;b.firstChild.style.transform=`rotate(${-d}deg)`;b.classList.toggle('dim',Math.abs(d)<.5)};
+function faceNorth(){if(map)map.easeTo({bearing:0,duration:900,essential:true})}
+
+// good days for a level in the chosen month (or the average month)
+const daysIn=(arr)=>arr?M.month==null?sum(arr)/12:arr[M.month]:null;
+const goodTowns=()=>visible().filter(p=>(daysIn(p.surf?.[M.level])??0)>=GOOD);
+const leader=()=>ranked()[0]?.p;
+const focusTown=()=>byId(M.focus)||byId(M.hover)||leader();
+const ringCol=v=>v==null?'#d4d4d2':v>=70?'#34c77b':v>=45?'#f5b03c':'#e5484d';
+
+async function showMap(){
+  if(!map){
+    try{await loadMapLib()}catch(e){$('mvmsg').textContent='The map library did not load: '+e.message;return}
+    map=new ml.Map({container:'gl',style:MAP_STYLE,center:WORLD.center,zoom:WORLD.zoom,padding:WORLD.padding,maxPitch:70,attributionControl:{compact:true},renderWorldCopies:false});
+    try{map.setPadding(WORLD.padding)}catch{}
+    map.on('style.load',()=>{
+      map.setProjection({type:'globe'});
+      try{map.setSky({'sky-color':'#fafaf9','horizon-color':'#fafaf9','fog-color':'#fafaf9','atmosphere-blend':['interpolate',['linear'],['zoom'],0,.6,6,0]})}catch{}
+      calmStyle();
+    });
+    map.on('load',()=>{addBlockLayers();mapReady=true;buildTownMarkers();updateMap()});
+    let raf=0;map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;labelState()})});
+    map.on('click',()=>closeMenu());
+    map.on('rotate',northAt);
+    $('mv').addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(M.focus)worldView()}});
+    $('mv').tabIndex=0;
+  }
+  setTimeout(()=>map.resize(),0);
+  updateMap();
+}
+async function loadMapLib(){
+  if(ml)return;
+  if(!document.querySelector('link[data-ml]')){const l=document.createElement('link');l.rel='stylesheet';l.href=ML_CSS;l.dataset.ml='1';document.head.appendChild(l)}
+  ml=await import(ML_URL);
+}
+// quieter base map: fewer labels and no roads at globe scale, like the reference
+const LAND='#f3f3f2',SEA='#e7e9ec';
+function calmStyle(){
+  const paint=(id,k,v)=>{try{map.setPaintProperty(id,k,v)}catch{}};
+  for(const l of map.getStyle().layers){
+    if(l.id==='background')paint(l.id,'background-color',LAND);
+    else if(l.id==='water')paint(l.id,'fill-color',SEA);
+    else if(/^(park|landcover_wood|landuse_residential|road_area_pier)$/.test(l.id))paint(l.id,'fill-color',LAND);
+    else if(/^waterway/.test(l.id))paint(l.id,'line-color',SEA);
+    else if(/^boundary/.test(l.id)){paint(l.id,'line-color','#ffffff');paint(l.id,'line-width',['interpolate',['linear'],['zoom'],1,.8,6,1.6])}
+    if(l.type==='symbol'&&!/country|continent/i.test(l.id))map.setLayerZoomRange(l.id,Math.max(l.minzoom||0,/place_(city|capital)/.test(l.id)?4:8),l.maxzoom||24);
+    if(/country/i.test(l.id)&&l.type==='symbol')try{map.setPaintProperty(l.id,'text-color','#a9a9ad')}catch{}
+  }
+}
+function addBlockLayers(){
+  map.addSource('blocks',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  const add=(id,scale,minz,maxz)=>map.addLayer({id,type:'fill-extrusion',source:'blocks',filter:['==',['get','s'],scale],minzoom:minz,maxzoom:maxz,
+    paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.92,'fill-extrusion-vertical-gradient':true}});
+  add('blocks-town','t',0,8.5);     // country scale: 16 km columns at the town
+  add('blocks-near','s',8.5,24);    // close up: 420 m columns just offshore
+  // the wind rose on the ground round the picked town's spots, under the columns
+  map.addSource('wind',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'wind-fill',type:'fill',source:'wind',minzoom:8.5,filter:['!=',['get','k'],'ring'],paint:{'fill-color':['get','c'],'fill-opacity':.62}},'blocks-town');
+  map.addLayer({id:'wind-ring',type:'line',source:'wind',minzoom:8.5,filter:['==',['get','k'],'ring'],paint:{'line-color':'#8d99a6','line-width':1,'line-dasharray':[2,2],'line-opacity':.55}},'blocks-town');
+}
+// 4×3 grid of blocks, one per month (Jan top-left), centred on a point
+function monthBlocks(lon,lat,vals,size,gap,perDay,scale){
+  const out=[],mLat=1/111320,mLon=1/(111320*Math.cos(lat*Math.PI/180)),W=4*size+3*gap,H=3*size+2*gap;
+  for(let m=0;m<12;m++){
+    const v=vals?.[m];if(v==null)continue;
+    const x0=-W/2+(m%4)*(size+gap),y0=H/2-Math.floor(m/4)*(size+gap);
+    const ring=[[x0,y0],[x0+size,y0],[x0+size,y0-size],[x0,y0-size],[x0,y0]].map(([x,y])=>[lon+x*mLon,lat+y*mLat]);
+    const c=M.month==null?mix(PALE,BLUE,.15+.85*v/31):m===M.month?BLUE:PALE;
+    out.push({type:'Feature',properties:{s:scale,h:Math.max(v,.4)*perDay,c},geometry:{type:'Polygon',coordinates:[ring]}});
+  }
+  return out;
+}
+// close up, the months stand in a row 2.4 km out to sea from the town's spots, parallel to the coast:
+// looking out to sea (the camera's bearing is the way the beaches face), January is on the left
+const ROW={size:300,gap:110,out:2400,perDay:72};   // 31 days ≈ 2.2 km, under half the row's 4.9 km width
+function rowGeo(p){
+  const sp=p.spots?.length?p.spots:[{lat:p.lat,lon:p.lon,facing:0}];
+  const lat=avg(sp.map(s=>s.lat)),lon=avg(sp.map(s=>s.lon)),b=avgAngle(sp.map(s=>s.facing))*Math.PI/180;
+  const k=111320*Math.cos(lat*Math.PI/180),at=(e,n)=>[lon+e/k,lat+n/111320];
+  const f=[Math.sin(b),Math.cos(b)],r=[Math.cos(b),-Math.sin(b)];
+  // a long stretch of spots gets a longer row, so the chart keeps its size against the coast
+  const along=sp.map(s=>(s.lon-lon)*k*r[0]+(s.lat-lat)*111320*r[1]),x=Math.max(1,(Math.max(...along)-Math.min(...along)+1500)/(12*ROW.size+11*ROW.gap));
+  const step=(ROW.size+ROW.gap)*x,mid=m=>{const t=(m-5.5)*step;return[f[0]*ROW.out*x+r[0]*t,f[1]*ROW.out*x+r[1]*t]};
+  return {at,f,r,mid,x,ends:[at(...mid(-1)),at(...mid(12))]};
+}
+function monthRow(p){
+  const vals=p.surf?.[M.level];if(!vals)return[];
+  const g=rowGeo(p),h=ROW.size/2*g.x,out=[];
+  for(let m=0;m<12;m++){
+    const v=vals[m];if(v==null)continue;
+    const [cx,cy]=g.mid(m),c=(a,b)=>g.at(cx+g.r[0]*a+g.f[0]*b,cy+g.r[1]*a+g.f[1]*b);
+    const col=M.month==null?mix(PALE,BLUE,.15+.85*v/31):m===M.month?BLUE:PALE;
+    out.push({type:'Feature',properties:{s:'s',h:Math.max(v,.3)*ROW.perDay*g.x,c:col},geometry:{type:'Polygon',coordinates:[[c(-h,-h),c(h,-h),c(h,h),c(-h,h),c(-h,-h)]]}});
+  }
+  return out;
+}
+function mix(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);t=Math.max(0,Math.min(1,t));
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function blockData(){
+  const f=[];
+  for(const p of visible()){
+    f.push(...monthBlocks(p.lon,p.lat,p.surf?.[M.level],14000,5000,3500,'t'));
+    f.push(...monthRow(p));
+  }
+  return {type:'FeatureCollection',features:f};
+}
+
+/* labels */
+function buildTownMarkers(){
+  townMk.forEach(x=>x.mk.remove());townMk.clear();
+  for(const p of PLACES){
+    const el=document.createElement('div');el.className='tm';
+    el.innerHTML=`<span class="dot"></span><span class="lb"><span>${flag(p.country)}</span><span>${esc(p.town)}</span><b></b></span>`;
+    el.onmouseenter=()=>{if(!M.focus){M.hover=p.id;updateOverlay();labelState()}};
+    el.onmouseleave=()=>{if(M.hover===p.id){M.hover=null;updateOverlay();labelState()}};
+    el.onclick=e=>{e.stopPropagation();flyTown(p.id)};
+    townMk.set(p.id,{el,mk:new ml.Marker({element:el,anchor:'left',offset:[-5,0]}).setLngLat([p.lon,p.lat]).addTo(map)});
+  }
+}
+function buildSpotMarkers(p){
+  spotMk.forEach(m=>m.remove());spotMk=[];
+  if(p){const g=rowGeo(p);for(let m=0;m<12;m++){
+    const [x,y]=g.mid(m),el=document.createElement('div');el.className='mlab';el.dataset.m=m;el.textContent='JFMAMJJASOND'[m];
+    const back=(ROW.size/2+60)*g.x;spotMk.push(new ml.Marker({element:el,anchor:'top'}).setLngLat(g.at(x-g.f[0]*back,y-g.f[1]*back)).addTo(map));
+  }}
+  const g=p&&rowGeo(p),k=p&&111320*Math.cos(p.lat*Math.PI/180),along=sp=>(sp.lon-p.lon)*k*g.r[0]+(sp.lat-p.lat)*111320*g.r[1];
+  const ts=(p?.spots||[]).map(along),mid=ts.length?(Math.min(...ts)+Math.max(...ts))/2:0;
+  (p?.spots||[]).forEach((sp,i)=>{
+    const left=ts.length>1&&ts[i]<mid,el=document.createElement('div');el.className='tm open'+(left?' rev':'');el.dataset.spot=sp.id;
+    el.innerHTML=`<span class="dot" style="background:${SPOTC[i%3]}"></span><span class="lb">${esc(sp.name)}<b style="color:${SPOTC[i%3]}"></b></span>`;
+    spotMk.push(new ml.Marker({element:el,anchor:left?'right':'left',offset:[left?5:-5,0]}).setLngLat([sp.lon,sp.lat]).addTo(map));
+  });
+}
+function labelState(){
+  if(!map)return;
+  const z=map.getZoom(),lead=leader()?.id,near=z>=8.5,taken=[];
+  // open labels in priority order (picked, under the pointer, then by rank) unless they'd overlap one already open
+  const order=[...new Set([M.focus,M.hover,...ranked().map(x=>x.p.id),...PLACES.map(p=>p.id)].filter(Boolean))];
+  const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  for(const id of order){
+    const p=byId(id),t=townMk.get(id);if(!p||!t)continue;
+    const show=showDropped||p.status!=='dropped';
+    t.el.style.display=show&&!near?'':'none';
+    let open=false;
+    if(show&&!near){
+      const pt=map.project([p.lon,p.lat]),box={x:pt.x-6,y:pt.y-11,w:14+7*(p.town.length+5),h:22};
+      const must=id===M.focus||id===M.hover,front=z>4||arc(map.getCenter(),p)<80;   // far side of the globe: no label
+      open=must||(front&&taken.length<(z>=3.3?40:6)&&!taken.some(b=>hit(b,box)));
+      if(open)taken.push(box);
+    }
+    t.el.classList.toggle('open',open);
+    t.el.classList.toggle('lead',p.id===lead);t.el.classList.toggle('focus',p.id===M.focus);
+    t.el.classList.toggle('dropped',p.status==='dropped');
+    const d=daysIn(p.surf?.[M.level]);
+    t.el.querySelector('b').textContent=d==null?'–':Math.round(d);
+    t.el.title=`${p.town}: ${d==null?'no data':Math.round(d)+' good '+M.level+' days '+(M.month==null?'in an average month':'in '+MONTHS[M.month])}`;
+  }
+  spotMk.forEach(mk=>{mk.getElement().style.display=near?'':'none'});
+  updateWindMarkers();
+  const p=byId(M.focus);
+  spotMk.forEach(mk=>{const el=mk.getElement();
+    if(el.dataset.m!=null){const m=+el.dataset.m,v=p?.surf?.[M.level]?.[m];el.classList.toggle('on',m===M.month);el.title=`${MONTHS[m]}: ${v==null?'no data':Math.round(v)+' good '+M.level+' days'}`;return}
+    const d=daysIn(p?.surf?.spots?.[el.dataset.spot]?.[M.level]);el.querySelector('b').textContent=d==null?'':' '+Math.round(d)});
+}
+
+const arc=(c,p)=>{const r=Math.PI/180,x=Math.sin(c.lat*r)*Math.sin(p.lat*r)+Math.cos(c.lat*r)*Math.cos(p.lat*r)*Math.cos((p.lon-c.lng)*r);return Math.acos(Math.max(-1,Math.min(1,x)))/r};
+/* camera */
+function avgAngle(a){const x=sum(a.map(d=>Math.sin(d*Math.PI/180))),y=sum(a.map(d=>Math.cos(d*Math.PI/180)));return(Math.atan2(x,y)*180/Math.PI+360)%360}
+function flyTown(id){
+  const p=byId(id);if(!p||!map)return;
+  M.focus=id;M.hover=null;closeMenu();
+  const g=rowGeo(p),pts=[...(p.spots?.length?p.spots:[p]),...g.ends.map(([lon,lat])=>({lon,lat}))],lons=pts.map(s=>s.lon),lats=pts.map(s=>s.lat),pad=.008;
+  const bearing=p.spots?.length?avgAngle(p.spots.map(s=>s.facing)):0;   // look out to sea
+  // fit the spots and the offshore columns in the space above the cards, as seen with this bearing
+  const center=[(Math.min(...lons)+Math.max(...lons))/2,(Math.min(...lats)+Math.max(...lats))/2],k=Math.cos(center[1]*Math.PI/180),b=bearing*Math.PI/180;
+  const xy=pts.map(q=>{const e=(q.lon-center[0])*111320*k,n=(q.lat-center[1])*111320;return[e*Math.cos(b)-n*Math.sin(b),e*Math.sin(b)+n*Math.cos(b)]});
+  const ex=Math.max(...xy.map(v=>v[0]))-Math.min(...xy.map(v=>v[0]))+2*pad*111320,ey=(Math.max(...xy.map(v=>v[1]))-Math.min(...xy.map(v=>v[1]))+2*pad*111320)*.6;
+  const {clientWidth:W,clientHeight:H}=map.getContainer(),mpp=Math.max(ex/(W-TOWNPAD.left-TOWNPAD.right),ey/(H-TOWNPAD.top-TOWNPAD.bottom));
+  const zoom=Math.max(9.6,Math.min(12.9,Math.log2(40075017*k/(512*mpp))));
+  map.flyTo({center,zoom,pitch:56,bearing,padding:TOWNPAD,duration:2800,curve:1.5,essential:true});
+  buildSpotMarkers(p);buildWindMarkers(p);updateMap();
+}
+function worldView(){M.focus=null;M.hover=null;buildSpotMarkers(null);buildWindMarkers(null);map?.flyTo({...WORLD,duration:2200,essential:true});updateMap()}
+
+/* overlay: filters, headline, cards, dock */
+function updateMap(){
+  if(tab!=='map')return;
+  updateOverlay();
+  if(mapReady){map.getSource('blocks')?.setData(blockData());map.getSource('wind')?.setData(windData());labelState()}
+}
+function updateOverlay(){
+  const f=byId(M.focus);
+  $('mvpills').innerHTML=
+    `<button class="pill" data-m="month">${ICON.clock}${M.month==null?'All year':MONTHS[M.month]}${ICON.car}</button>`+
+    `<button class="pill" data-m="place">${f?flag(f.country)+' '+esc(f.town):ICON.globe+' All towns'}${ICON.car}</button>`+
+    `<div class="seg">${['beginner','intermediate'].map(l=>`<button data-l="${l}" class="${M.level===l?'on':''}">${l[0].toUpperCase()+l.slice(1)}</button>`).join('')}</div>`;
+  $('mvbtns').innerHTML=(f?`<button class="round" id="mvopen" title="open ${esc(f.town)}'s page">${ICON.open}</button>`:'')+
+    `<button class="round" id="mvnorth" title="turn the map to north">${ICON.north}</button>`+
+    `<button class="round" id="mvworld" title="back to the whole globe">${ICON.globe}</button>`;
+  $('mvpills').querySelectorAll('[data-m]').forEach(b=>b.onclick=e=>{e.stopPropagation();openMenu(b,b.dataset.m)});
+  $('mvpills').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{M.level=b.dataset.l;updateMap()});
+  $('mvworld').onclick=worldView;$('mvnorth').onclick=faceNorth;northAt();
+  if($('mvopen'))$('mvopen').onclick=()=>{openTown(f.id)};
+  const n=visible().length,g=goodTowns().length,when=M.month==null?'in an average month':'in '+MONTHS[M.month];
+  $('mvhead').innerHTML=f?'':`<div class="hl">${g} <span style="font-size:14px;color:#8a8a8e;font-weight:500">of ${n} towns</span></div><div class="hc">have ${GOOD}+ good ${M.level} days ${when}</div>`;
+  updatePanels();
+  $('mvdock').innerHTML=[['world','globe','whole globe'],['ranking','list','ranking'],['months','grid','month by month'],['about','info','how it works']]
+    .map(([k,i,tt])=>`<button data-d="${k}" title="${tt}" class="${k==='world'?'on':''}">${ICON[i]}</button>`).join('');
+  $('mvdock').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const k=b.dataset.d;if(k==='world')return worldView();tab=k;render()});
+}
+function ringSvg(v){const c=2*Math.PI*7;return `<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#e4e4e2" stroke-width="2.4"/>
+  <circle cx="9" cy="9" r="7" fill="none" stroke="${ringCol(v)}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${(v||0)/100*c} ${c}" transform="rotate(-90 9 9)"/></svg>`}
+function cardYear(p){
+  const a=p.surf?.[M.level]||[],n=a.filter(v=>v>=GOOD).length,top=31;
+  return `<div class="card"><div class="ch">Through the year<span>${M.level}</span></div>
+    <div class="big">${a.length?n:'–'} of 12</div><div class="cap">months with ${GOOD}+ good ${M.level} days</div>
+    <div class="lolli"><div class="tgt" style="bottom:${29+46*GOOD/top}px"></div>${MON.map((_,m)=>{const v=a[m];const ok=v!=null&&v>=GOOD;
+      return `<div class="lc ${m===M.month?'sel':''}" title="${MONTHS[m]}: ${v==null?'no data':Math.round(v)+' good days'}"><div class="tr"><i style="height:${Math.min(100,(v||0)/top*100)}%;background:${ok?'#34c77b':'#f5b03c'}"></i></div>
+        <span class="ok" style="background:${ok?'#34c77b':'#d9d9d6'}">${ok?'✓':'–'}</span><span class="ml">${'JFMAMJJASOND'[m]}</span></div>`}).join('')}</div></div>`;
+}
+function cardSea(p){
+  const c=p.climate||{},sea=c.sea||[],m=M.month,pos=t=>Math.max(0,Math.min(100,(t-10)/20*100));
+  const lo=minOf(sea),hi=sea.length?Math.max(...sea.filter(v=>v!=null)):null,v=m==null?avg(sea):sea[m];
+  const marks=v==null?'':m==null?`<div class="rg" style="left:${pos(lo)}%;width:${pos(hi)-pos(lo)}%"></div>`:`<div class="mk" style="left:${pos(v)}%"></div>`;
+  const pick=a=>m==null?avg(a):a?.[m];
+  return `<div class="card"><div class="ch">Sea &amp; sun<span>${m==null?'all year':MONTHS[m]}</span></div>
+    <div class="big">${v==null?'–':r1(v)+'°'}</div><div class="cap">${v==null?'no sea data':m==null?`${r1(lo)}–${r1(hi)}° through the year · ${wetsuit(lo)} in the coldest month`:`sea in ${MONTHS[m]} · ${wetsuit(v)}`}</div>
+    <div class="gauge">${marks}</div><div class="ticks"><span>10°</span><span>15°</span><span>20°</span><span>25°</span><span>30°</span></div>
+    <div class="foot">sun ${r1(pick(c.sun))} h/day · high ${r1(pick(c.tmax))}° · rain ${pick(c.rain)==null?'–':Math.round(pick(c.rain))} mm</div></div>`;
+}
+/* =====================================================================
+   SIDE PANELS: life on the left, surf on the right (for the picked town, the one under the pointer, or the leader)
+   town facts: p.research.life (OpenStreetMap counts and distances, OSRM drive times; agents/private/move-seed.json)
+   country facts below, checked 2026-12-21
+   ===================================================================== */
+// Smartraveller (Australian government) overall level, and higher levels elsewhere in the country
+const ADVICE={PT:[1,''],ES:[1,''],MA:[2,'do not travel near the Western Sahara berm, far to the south'],
+  MX:[2,'reconsider travel to Chiapas, Chihuahua, Colima, Guanajuato, Guerrero, Michoacán, north-west Durango, Sinaloa, Sonora, Tamaulipas and Zacatecas'],
+  GT:[2,'reconsider travel near the Mexican border'],SV:[2,''],NI:[2,''],CR:[2,''],PA:[2,'do not travel to the Darién Gap and the Mosquito Gulf'],
+  PE:[2,'reconsider travel near the Colombian border, the Ecuador border in Loreto, Amazonas and Cajamarca, and the VRAEM valleys'],
+  BR:[2,''],UY:[1,''],AR:[1,'a high degree of caution in Rosario'],CL:[2,''],LK:[2,''],JP:[1,'reconsider travel to the restricted zone near Fukushima Dai-ichi'],TW:[1,''],KR:[1,'']};
+const ADV_TXT=['','normal safety precautions','a high degree of caution','reconsider your need to travel','do not travel'];
+const SR_SLUG={PT:'europe/portugal',ES:'europe/spain',MA:'africa/morocco',MX:'americas/mexico',GT:'americas/guatemala',SV:'americas/el-salvador',NI:'americas/nicaragua',
+  CR:'americas/costa-rica',PA:'americas/panama',PE:'americas/peru',BR:'americas/brazil',UY:'americas/uruguay',AR:'americas/argentina',CL:'americas/chile',
+  LK:'asia/sri-lanka',JP:'asia/japan',TW:'asia/taiwan',KR:'asia/south-korea-republic-korea'};
+// EF English Proficiency Index, latest edition: band and rank of 117 countries (Taiwan isn't in it)
+const ENGLISH={PT:['very high',7],ES:['moderate',33],MA:['low',60],MX:['very low',96],GT:['low',57],SV:['moderate',55],NI:['moderate',51],CR:['low',64],
+  PA:['low',65],PE:['moderate',42],BR:['low',73],UY:['moderate',30],AR:['high',26],CL:['moderate',44],LK:['low',62],JP:['low',86],KR:['moderate',50]};
+// Ookla Speedtest Global Index, median home (fixed) broadband download, Mbps, November 2026: national, so small towns are often slower
+const NET={PT:279,ES:279,MA:58,MX:137,GT:99,SV:145,NI:105,CR:187,PA:233,PE:267,BR:247,UY:192,AR:153,CL:422,LK:40,JP:248,TW:304,KR:255};
+const LANG={PT:'Portuguese',ES:'Spanish',MA:'Arabic and Amazigh; French widely used',MX:'Spanish',GT:'Spanish',SV:'Spanish',NI:'Spanish',CR:'Spanish',PA:'Spanish',
+  PE:'Spanish',BR:'Portuguese',UY:'Spanish',AR:'Spanish',CL:'Spanish',LK:'Sinhala and Tamil',JP:'Japanese',TW:'Mandarin and Taiwanese',KR:'Korean'};
+// rental searches: the country's main sites through a Google search in the local language (their own search pages can't be pre-filled reliably)
+const ENC={n:'Encuentra24',d:['encuentra24.com'],q:'alquiler casa 3 habitaciones'};
+const RENT_SITES={PT:{n:'Idealista, Imovirtual, OLX',d:['idealista.pt','imovirtual.com','olx.pt'],q:'arrendamento T3'},
+  ES:{n:'Idealista, Fotocasa, Milanuncios',d:['idealista.com','fotocasa.es','milanuncios.com'],q:'alquiler temporada 3 dormitorios'},
+  MA:{n:'Avito, Mubawab',d:['avito.ma','mubawab.ma'],q:'location villa au mois'},
+  MX:{n:'Inmuebles24, Vivanuncios',d:['inmuebles24.com','vivanuncios.com.mx'],q:'renta casa 3 recámaras'},
+  GT:ENC,SV:ENC,NI:ENC,CR:ENC,PA:ENC,
+  PE:{n:'Urbania, Adondevivir',d:['urbania.pe','adondevivir.com'],q:'alquiler casa 3 dormitorios'},
+  BR:{n:'ZAP Imóveis, Viva Real, OLX',d:['zapimoveis.com.br','vivareal.com.br','olx.com.br'],q:'aluguel casa 3 quartos'},
+  UY:{n:'Mercado Libre, InfoCasas',d:['mercadolibre.com.uy','infocasas.com.uy'],q:'alquiler casa 3 dormitorios'},
+  AR:{n:'Zonaprop, Argenprop, Mercado Libre',d:['zonaprop.com.ar','argenprop.com','mercadolibre.com.ar'],q:'alquiler temporario casa 3 dormitorios'},
+  CL:{n:'Portal Inmobiliario, Yapo',d:['portalinmobiliario.com','yapo.cl'],q:'arriendo casa 3 dormitorios'},
+  LK:{n:'ikman, LankaPropertyWeb',d:['ikman.lk','lankapropertyweb.com'],q:'house for rent'},
+  JP:{n:'SUUMO, LIFULL HOME\'S',d:['suumo.jp','homes.co.jp'],q:'賃貸 マンスリー'},
+  TW:{n:'591',d:['591.com.tw'],q:'月租 整層'},
+  KR:{n:'Naver (한달살기, month-long stays)',naver:1,q:'한달살기'}};
+// sites named in a town's rent sources → their domains, so "where the figures came from" is one search
+const SRC_SITES=[[/airbnb/i,'airbnb.com'],[/vrbo/i,'vrbo.com'],[/flatio/i,'flatio.com'],[/kyero/i,'kyero.com'],[/longtermlettings/i,'longtermlettings.com'],
+  [/supercasa/i,'supercasa.pt'],[/imovirtual/i,'imovirtual.com'],[/casa sapo/i,'casa.sapo.pt'],[/custo justo/i,'custojusto.pt'],[/uniplaces/i,'uniplaces.com'],
+  [/enalquiler/i,'enalquiler.com'],[/fotocasa/i,'fotocasa.es'],[/encuentra24/i,'encuentra24.com'],[/viva ?real/i,'vivareal.com.br'],[/imovelweb/i,'imovelweb.com.br'],
+  [/quintoandar/i,'quintoandar.com.br'],[/infocasas/i,'infocasas.com.uy'],[/portal inmobiliario/i,'portalinmobiliario.com'],[/yapo/i,'yapo.cl'],
+  [/urbania/i,'urbania.pe'],[/adondevivir/i,'adondevivir.com'],[/argenprop/i,'argenprop.com'],[/mubawab/i,'mubawab.ma'],[/vivanuncios/i,'vivanuncios.com.mx'],
+  [/sayulita ?life/i,'sayulitalife.com'],[/lankapropertyweb/i,'lankapropertyweb.com'],[/suumo/i,'suumo.jp'],[/sumaity/i,'sumaity.com'],[/rakuten travel/i,'travel.rakuten.co.jp'],
+  [/mitula/i,'mitula.com'],[/nestoria/i,'nestoria.com']];
+const SRC_LOCAL={idealista:{PT:'idealista.pt',ES:'idealista.com'},'mercado libre':{UY:'mercadolibre.com.uy',AR:'mercadolibre.com.ar',MX:'mercadolibre.com.mx'},olx:{PT:'olx.pt',BR:'olx.com.br'}};
+const gsearch=(domains,q)=>'https://www.google.com/search?q='+encodeURIComponent((domains.length?'('+domains.map(d=>'site:'+d).join(' OR ')+') ':'')+q);
+const townQ=p=>p.research?.local_name||p.town.split('/')[0].replace(/\(.*\)/,'').trim();
+const isoDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+function rentLinks(p){
+  const st=stayKey(),n={'2-3':3,'4-6':6,'6+':6}[st],now=new Date(),start=new Date(now.getFullYear(),now.getMonth()+1,1);
+  const t=p.town.split('/')[0].replace(/\(.*\)/,'').trim(),where=`${t}, ${cname(p.country)}`;
+  const out=[{t:'Airbnb monthly stays',s:`3+ bedrooms · from ${start.getDate()} ${MONTHS[start.getMonth()].slice(0,3)} · ${n} months`,
+    u:`https://www.airbnb.com/s/${encodeURIComponent(where)}/homes?${guests()}&min_bedrooms=3&date_picker_type=monthly_stay&monthly_start_date=${isoDay(start)}&monthly_length=${n}`}];
+  const R=RENT_SITES[p.country];
+  if(R)out.push(R.naver?{t:R.n,s:`search: ${townQ(p)} ${R.q}`,u:'https://search.naver.com/search.naver?query='+encodeURIComponent(townQ(p)+' '+R.q)}
+    :{t:R.n,s:`Google, in the local language: “${R.q} ${townQ(p)}”`,u:gsearch(R.d,`${R.q} ${townQ(p)}`)});
+  out.push({t:'Facebook groups',s:`“${t} rentals” (needs a Facebook login)`,u:'https://www.facebook.com/search/groups/?q='+encodeURIComponent(t+' rentals')});
+  const src=[p.research?.cost?.short?.source,p.research?.cost?.rent?.source].filter(Boolean).join(' ');
+  const doms=[...new Set([...SRC_SITES.filter(([re])=>re.test(src)).map(x=>x[1]),
+    ...Object.entries(SRC_LOCAL).filter(([k])=>new RegExp(k,'i').test(src)).map(([,v])=>v[p.country]).filter(Boolean)])];
+  if(doms.some(d=>!(R?.d||[]).includes(d)))out.push({t:'Sites the rent figures came from',s:doms.join(', '),u:gsearch(doms,`${t} rent`)});
+  return out;
+}
+// hours ahead of the town: Sydney and Auckland, today (daylight saving included)
+function tzOff(tz,d=new Date()){
+  try{const a=d.toLocaleString('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).match(/\d+/g).map(Number);
+    return Math.round((Date.UTC(a[2],a[0]-1,a[1],a[3],a[4])-d.getTime())/18e5)/2}catch{return null}
+}
+const hhmm=h=>{const d=h>=24?' next day':h<0?' day before':'';h=((h%24)+24)%24;const w=Math.floor(h),m=Math.round((h-w)*60);
+  return `${w%12||12}${m?':'+String(m).padStart(2,'0'):''} ${w<12?'am':'pm'}${d}`};
+
+/* ---------- wind ---------- */
+const WINDC=['#b5e0ec','#4bb0cc','#1f5f8a'],WIND_LBL=['light, under 12 km/h','moderate, 12–25','strong, 25+'];
+const RELC={offshore:'#2f9e62',cross:'#e2a12f',onshore:'#e5484d'};
+const DIR16='N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
+const angd=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const windRel=(from,facing)=>{const d=angd(from,facing);return d<45?'onshore':d>135?'offshore':'cross'};
+function roseFor(p){
+  const r=p?.climate?.wind?.rose;if(!r)return null;
+  if(M.month!=null)return r[M.month];
+  const ok=r.filter(Boolean);if(!ok.length)return null;
+  return [...Array(16)].map((_,k)=>[0,1,2].map(b=>avg(ok.map(x=>x[k][b]))));
+}
+function prevailing(rose){let k=0,t=-1;rose.forEach((x,i)=>{const s=x[0]+x[1]+x[2];if(s>t){t=s;k=i}});return{k,deg:k*22.5,pct:t}}
+const monthOr=a=>a?M.month==null?avg(a.filter(v=>v!=null)):a[M.month]:null;
+// the rose on the ground: petals point where the wind comes from, stacked light → strong, round the town's spots
+function windData(){
+  const p=byId(M.focus),rose=roseFor(p);if(!rose)return{type:'FeatureCollection',features:[]};
+  const g=rowGeo(p),R=1500*g.x,r00=R*.1,max=Math.max(...rose.map(x=>x[0]+x[1]+x[2]))||1,out=[];
+  const pt=(deg,r)=>{const a=deg*Math.PI/180;return g.at(r*Math.sin(a),r*Math.cos(a))};
+  rose.forEach((x,k)=>{let r0=r00;const c=k*22.5;
+    [0,1,2].forEach(b=>{const r1=r0+R*x[b]/max;if(r1-r0>2){const ring=[];for(let a=c-9;a<=c+9.01;a+=3)ring.push(pt(a,r1));for(let a=c+9;a>=c-9.01;a-=3)ring.push(pt(a,r0));ring.push(ring[0]);
+      out.push({type:'Feature',properties:{c:WINDC[b]},geometry:{type:'Polygon',coordinates:[ring]}})}r0=r1})});
+  for(const f of [.5,1]){const ring=[];for(let a=0;a<=360;a+=5)ring.push(pt(a,r00+R*f));out.push({type:'Feature',properties:{k:'ring'},geometry:{type:'LineString',coordinates:ring}})}
+  return{type:'FeatureCollection',features:out};
+}
+let windMk=[];
+function buildWindMarkers(p){
+  windMk.forEach(m=>m.mk.remove());windMk=[];
+  if(!p)return;
+  const g=rowGeo(p);
+  (p.spots||[]).forEach(sp=>{
+    const d=650*g.x,a=sp.facing*Math.PI/180,k=111320*Math.cos(sp.lat*Math.PI/180);
+    const el=document.createElement('div');el.className='warr';
+    el.innerHTML='<svg width="38" height="38" viewBox="0 0 30 30"><path d="M15 2l8 13h-5v13h-6V15H7z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    windMk.push({sp,el,mk:new ml.Marker({element:el,rotationAlignment:'map',pitchAlignment:'viewport'}).setLngLat([sp.lon+Math.sin(a)*d/k,sp.lat+Math.cos(a)*d/111320]).addTo(map)});
+  });
+  updateWindMarkers();
+}
+function updateWindMarkers(){
+  const p=byId(M.focus),rose=roseFor(p),near=map&&map.getZoom()>=8.5;
+  for(const w of windMk){
+    if(!rose||!near){w.el.style.display='none';continue}
+    const pr=prevailing(rose),rel=windRel(pr.deg,w.sp.facing);
+    w.el.style.display='';w.mk.setRotation((pr.deg+180)%360);w.el.querySelector('path').setAttribute('fill',RELC[rel]);
+    w.el.title=`${w.sp.name}: the usual wind is from the ${DIR16[pr.k]} (${Math.round(pr.pct)}% of daylight hours ${M.month==null?'over the year':'in '+MONTHS[M.month]}), ${rel} here`;
+  }
+}
+function roseSvg(p,rose){
+  const S=136,C=S/2,R=44,r00=6,max=Math.max(...rose.map(x=>x[0]+x[1]+x[2]))||1;
+  const P=(deg,r)=>{const a=deg*Math.PI/180;return `${(C+r*Math.sin(a)).toFixed(1)},${(C-r*Math.cos(a)).toFixed(1)}`};
+  let s=`<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" style="flex:none">`;
+  for(const f of [.5,1])s+=`<circle cx="${C}" cy="${C}" r="${r00+R*f}" fill="none" stroke="#e4e4e2" stroke-dasharray="2 2"/>`;
+  rose.forEach((x,k)=>{let r0=r00;const c=k*22.5;[0,1,2].forEach(b=>{const r1=r0+R*x[b]/max;
+    if(r1-r0>.3)s+=`<path d="M${P(c-9,r0)} L${P(c-9,r1)} A${r1} ${r1} 0 0 1 ${P(c+9,r1)} L${P(c+9,r0)} A${r0} ${r0} 0 0 0 ${P(c-9,r0)}Z" fill="${WINDC[b]}"/>`;r0=r1})});
+  (p.spots||[]).slice(0,3).forEach((sp,i)=>{const a=sp.facing;s+=`<path d="M${P(a,R+r00+3)} L${P(a-5,R+r00+10)} L${P(a+5,R+r00+10)}Z" fill="${SPOTC[i]}"><title>${esc(sp.name)} faces ${DIR16[Math.round(a/22.5)%16]}</title></path>`});
+  for(const [l,a] of [['N',0],['E',90],['S',180],['W',270]]){const [x,y]=P(a,R+r00+15).split(',').map(Number);s+=`<text x="${x}" y="${y+3}" font-size="8" text-anchor="middle" fill="#a5a5a8">${l}</text>`}
+  return s+'</svg>';
+}
+
+/* ---------- left: life ---------- */
+const kv=(k,v,t)=>`<div${t?` title="${esc(t)}"`:''}><span>${k}</span><span>${v}</span></div>`;
+function cardTown(p){
+  const s=scores(p),e=econ(p.country),i=ranked().findIndex(x=>x.p.id===p.id),A=ADVICE[p.country];
+  const best=CRIT.reduce((a,c)=>(s[c.k]??-1)>(s[a.k]??-1)?c:a,CRIT[0]).k;
+  const tile=(k,label,txt)=>`<div class="tile">${ringSvg(s[k])}<b>${label}</b><small>${txt}</small></div>`;
+  const who=M.focus===p.id?'picked':M.hover===p.id?'under the pointer':'top of the ranking';
+  return `<div class="card"><div class="ch">${flag(p.country)} ${esc(p.town)}<span>${who}</span></div>
+    <div class="row1"><div><div class="big">${s.total==null?'–':Math.round(s.total)}<span style="font-size:12px;color:#8a8a8e;font-weight:500"> / 100</span></div><div class="cap">#${i+1} of ${visible().length} · ${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))}</div></div>
+    <div class="bars">${CRIT.map(c=>`<i class="${c.k===best?'hi':''}" title="${c.label}: ${s[c.k]==null?'–':Math.round(s[c.k])}" style="height:${Math.max(3,(s[c.k]||0)*.34)}px"></i>`).join('')}</div></div>
+    <div class="tiles">${tile('safe','Safety',e.hom==null?'no data':r1(e.hom)+' homicides /100k')}${tile('stable','Economy',e.infl==null?'no data':r1(e.infl)+'% inflation')}
+      <div class="tile" title="${esc(A?.[1]?'Higher levels elsewhere: '+A[1]:'')}"><span class="lvl l${A?.[0]||0}">${A?.[0]??'–'}</span><b>Travel advice</b><small>${A?ADV_TXT[A[0]]:'–'}</small></div></div></div>`;
+}
+function cardCost(p){
+  const c=costOf(p),m=moneyUse(p),Mo=MONEY[m.use]||MONEY.local,st=stayKey();
+  if(c.total==null)return `<div class="card"><div class="ch">Cost of living</div><div class="cap">${esc(c.missing||'no data')}</div></div>`;
+  const parts=[['rent',c.rent,'#3d8fe0'],['food',c.groc,'#34c77b'],['everything else',c.other,'#c9c9cc']];
+  const scarce=c.lamb&&/^scarce|mutton/.test(c.lamb.a);
+  return `<div class="card"><div class="ch">Cost of living<span>a month, ${esc(HH())}</span></div>
+    <div class="row1"><div><div class="big">A$${money(c.total)}</div><div class="cap">as visitors, furnished let</div></div>${chip(Mo[0],Mo[1],m.note)}</div>
+    <div class="seg sm">${Object.entries(STAYS).map(([k,t])=>`<button data-st="${k}" class="${st===k?'on':''}">${t.replace(' months','').replace(' or more','+')} mo</button>`).join('')}</div>
+    <div class="stack">${parts.map(([n,v,col])=>`<i style="flex:${v};background:${col}" title="${n}: A$${money(v)}"></i>`).join('')}</div>
+    <div class="kvs">${kv(`<i class="sw" style="background:#3d8fe0"></i>rent, 3 bedrooms`,`A$${money(c.rent)}${c.rentLo!=null?`<small> ${money(c.rentLo)}–${money(c.rentHi)}</small>`:''}`,'middle of the range for a furnished let of this length; long lease A$'+money(c.lease))}
+      ${kv(`<i class="sw" style="background:#34c77b"></i>food`,`A$${money(c.groc)}`)}
+      ${kv('&nbsp;&nbsp;&nbsp;beef · lamb a kg',`A$${r1(c.beefKg)} · A$${r1(c.lambKg)}${scarce?'*':''}`,c.lamb?'lamb: '+c.lamb.a:'')}
+      ${kv(`<i class="sw" style="background:#c9c9cc"></i>everything else`,`A$${money(c.other)}`,'power, transport, phone, eating out, health')}
+      ${kv('prices vs Australia',`food ${c.grRatio==null?'–':Math.round(c.grRatio*100)+'%'} · other ${c.pl==null?'–':Math.round(c.pl*100)+'%'}`)}</div>
+    ${scarce?`<div class="foot">* lamb: ${esc(c.lamb.a)}</div>`:''}</div>`;
+}
+function cardRent(p){
+  const S=p.research?.cost?.short;
+  return `<div class="card"><div class="ch">Rentals<span>${S?.peak?'dearest '+esc(S.peak):''}</span></div>
+    ${rentLinks(p).map(l=>`<a class="lk" href="${esc(l.u)}" target="_blank" rel="noopener"><span>${esc(l.t)}<small>${esc(l.s)}</small></span>${ICON.open}</a>`).join('')}</div>`;
+}
+function cardEveryday(p){
+  const L=p.research?.life;
+  if(!L)return `<div class="card"><div class="ch">Everyday life</div><div class="cap">not gathered yet</div></div>`;
+  const n=(v,l)=>`<div><b>${v??'–'}</b><small>${l}</small></div>`,net=NET[p.country];
+  const pop=L.population?.value?`${Number(String(L.population.value).replace(/\D/g,'')).toLocaleString('en-AU')}<small> ${esc(L.population.name)}${L.population.year?', '+L.population.year:''}</small>`:'–';
+  if(L.partial)return `<div class="card"><div class="ch">Everyday life</div>
+    <div class="cap">Shops, schools and hospitals not gathered yet: OpenStreetMap's server was busy.</div>
+    <div class="kvs" style="margin-top:8px">${kv('population',pop)}${kv('busiest',esc(p.research?.cost?.short?.peak||'–'))}
+      ${kv('home internet',net?`${net} Mbps`:'–','national median for home broadband (Ookla, Nov 2026); small surf towns are often slower')}</div></div>`;
+  return `<div class="card"><div class="ch">Everyday life<span>within 3 km of the town</span></div>
+    <div class="nums">${n(L.supermarkets,'super­markets')}${n(L.food_drink,'cafés and restaurants')}${n(L.pharmacies,'pharmacies')}${n(L.markets,'markets')}</div>
+    <div class="kvs" style="margin-top:8px">${kv('population',pop)}${kv('busiest',esc(p.research?.cost?.short?.peak||'–'))}
+      ${kv('home internet',net?`${net} Mbps`:'–','national median for home broadband (Ookla, Nov 2026); small surf towns are often slower')}
+      ${kv('schools within 10 km',L.schools_10km??'–')}
+      ${kv('international school',L.intl_school?`${esc(L.intl_school.name)}<small> ${L.intl_school.drive_min!=null?L.intl_school.drive_min+' min':L.intl_school.km+' km'}</small>`:'none mapped within 60 km','nearest school whose name says it is international, British, American, English or bilingual, within 60 km and 4 hours by road')}
+      ${kv('hospital',L.hospital?`${esc(L.hospital.name)}<small> ${L.hospital.drive_min!=null?L.hospital.drive_min+' min':L.hospital.km+' km'}</small>`:'none mapped within 60 km','nearest place named as a hospital; a clinic where there is none within 60 km and 4 hours by road')}
+      ${L.emergency&&L.emergency.name!==L.hospital?.name?kv('emergency department',`${esc(L.emergency.name)}<small> ${L.emergency.drive_min!=null?L.emergency.drive_min+' min':L.emergency.km+' km'}</small>`):''}</div>
+    <div class="foot">Counts and places from OpenStreetMap, which misses some, so treat counts as minimums. Drive times by OSRM.</div></div>`;
+}
+function cardAway(p){
+  const L=p.research?.life,tz=p.climate?.tz,here=tz?tzOff(tz):null,syd=tzOff('Australia/Sydney'),akl=tzOff('Pacific/Auckland');
+  const dS=here==null?null:syd-here,dA=here==null?null:akl-here,sg=v=>(v>=0?'+':'−')+Math.abs(v)+' h';
+  const st=STAY[p.country],A=ADVICE[p.country],E=ENGLISH[p.country],T=TAX[p.country],RK=RISK[T?.risk];
+  return `<div class="card"><div class="ch">Getting there and away</div>
+    <div class="kvs">${(L?.airports||[]).map(a=>kv(`airport ${esc(a.iata)}`,`${a.drive_min!=null?(a.drive_min>=60?Math.floor(a.drive_min/60)+' h '+String(a.drive_min%60).padStart(2,'0'):a.drive_min+' min')+' drive':''}<small> ${esc(a.name||'')}${a.note?' · '+esc(a.note):''}</small>`)).join('')}
+      ${dS!=null?kv('time in Sydney',`${sg(dS)}<small> 8 am here is ${hhmm(8+dS)} there</small>`):''}
+      ${dA!=null?kv('time in Auckland',`${sg(dA)}<small> 8 am here is ${hhmm(8+dA)} there</small>`):''}
+      ${kv('tourist stay',st?`${st.days} days${stayNeeds(p)?' '+chip(stayNeeds(p),'mid'):''}`:'–',st?[st.t,...(st.notes||[])].filter(Boolean).join('; '):'')}
+      ${kv('tax at 6+ months',RK?chip(RK[0],RK[1],RK[2]):'–',T?`resident after ${T.res}; taxes ${T.base}`:'')}
+      ${kv('language',esc(LANG[p.country]||'–'))}
+      ${kv('English spoken',E?`${E[0]}<small> #${E[1]} of 117</small>`:'not ranked','EF English Proficiency Index, latest edition')}
+      ${kv('travel advice',A?`<a href="https://www.smartraveller.gov.au/destinations/${SR_SLUG[p.country]}" target="_blank" rel="noopener">${ADV_TXT[A[0]]}</a>`:'–',A?.[1]?'Higher levels elsewhere: '+A[1]:'')}</div>
+    ${A?.[1]?`<div class="foot">Smartraveller: ${esc(A[1])}.</div>`:''}</div>`;
+}
+
+/* ---------- right: surf ---------- */
+function cardSpots(p){
+  const sp=(p.spots||[]).slice(0,3);
+  return `<div class="card"><div class="ch">Good days by spot<span>${M.level} · ${M.month==null?'average month':MONTHS[M.month]}</span></div>
+    ${sp.map((s,i)=>{const a=p.surf?.spots?.[s.id]?.[M.level],d=daysIn(a),col=SPOTC[i];
+      return `<div class="spr"><div class="nm" style="color:${col}">${esc(s.name)}</div>
+        ${d==null?`<div class="no">not a ${M.level} spot</div>`:`<div class="n">${Math.round(d)}<small> days</small></div>
+        <div class="sstrip">${a.map((v,m)=>`<i class="${m===M.month?'sel':''}" title="${MONTHS[m]}: ${v==null?'no data':Math.round(v)+' good days'}" style="height:${Math.max(2,(v||0)/31*26)}px;background:${v!=null&&v>=GOOD?col:mix('#ffffff',col,.35)}"></i>`).join('')}</div>`}</div>`}).join('')||'<div class="cap">no spots yet</div>'}
+    <div class="foot">Bars: good days each month, January to December; full colour = ${GOOD}+.</div></div>`;
+}
+function cardWind(p){
+  const rose=roseFor(p);
+  if(!rose)return `<div class="card"><div class="ch">Wind</div><div class="cap">no wind data</div></div>`;
+  const pr=prevailing(rose),light=sum(rose.map(x=>x[0])),strong=sum(rose.map(x=>x[2]));
+  return `<div class="card"><div class="ch">Wind<span>${M.month==null?'all year':MONTHS[M.month]} · daylight</span></div>
+    <div style="display:flex;gap:10px;align-items:center">${roseSvg(p,rose)}
+      <div><div class="big" style="font-size:18px">from ${DIR16[pr.k]}</div><div class="cap">usually: ${Math.round(pr.pct)}% of daylight hours</div>
+      <div class="cap" style="margin-top:6px">${Math.round(light)}% light · ${Math.round(strong)}% strong</div>
+      <div class="lgd">${WINDC.map((c,i)=>`<span><i style="background:${c}"></i>${WIND_LBL[i]}</span>`).join('')}</div></div></div>
+    <div class="kvs" style="margin-top:6px">${(p.spots||[]).slice(0,3).map((s,i)=>{const w=p.surf?.spots?.[s.id]?.wind?.[M.level],rel=windRel(pr.deg,s.facing);
+      return kv(`<span style="color:${SPOTC[i]};font-weight:600">${esc(s.name)}</span>`,`<span style="color:${RELC[rel]}">${rel}</span><small> clean: mornings ${w?Math.round(monthOr(w.am))+'%':'–'} · afternoons ${w?Math.round(monthOr(w.pm))+'%':'–'}</small>`,
+        `${s.name} faces ${DIR16[Math.round(s.facing/22.5)%16]}; clean = share of daylight hours with light wind, or offshore or cross wind inside the ${M.level} limits`)}).join('')}</div>
+    <div class="foot">Petals point where the wind comes from; coloured ticks show the way each beach faces. Close up, the rose is drawn round the spots and the arrows show the usual wind. One ECMWF 9 km point per town, 2022–2025.</div></div>`;
+}
+function updatePanels(){
+  const t=focusTown();
+  $('mvleft').innerHTML=t?cardTown(t)+cardCost(t)+cardRent(t)+cardEveryday(t)+cardAway(t):'';
+  $('mvright').innerHTML=t?cardYear(t)+cardSpots(t)+cardWind(t)+cardSea(t):'';
+  $('mvleft').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{PREFS.stay=b.dataset.st;api.savePrefs();render()});
+}
+
+/* menus */
+function openMenu(btn,kind){
+  const mm=$('mvmenu'),r=btn.getBoundingClientRect(),R=$('mv').getBoundingClientRect();
+  if(mm.style.display==='block'&&mm.dataset.kind===kind)return closeMenu();
+  let html='';
+  if(kind==='month')html=[`<div data-v="" class="${M.month==null?'on':''}">All year</div>`,...MONTHS.map((n,i)=>`<div data-v="${i}" class="${M.month===i?'on':''}">${n}</div>`)].join('');
+  else{
+    const by={};for(const p of visible())(by[p.country]||=[]).push(p);
+    html=`<div data-v="" class="${M.focus?'':'on'}">${ICON.globe} All towns</div>`+Object.keys(by).sort((a,b)=>cname(a).localeCompare(cname(b))).map(c=>
+      `<div class="grp">${flag(c)} ${esc(cname(c))}</div>`+by[c].map(p=>`<div data-v="${esc(p.id)}" class="${M.focus===p.id?'on':''}">&nbsp;&nbsp;${esc(p.town)}</div>`).join('')).join('');
+  }
+  mm.innerHTML=html;mm.dataset.kind=kind;mm.style.display='block';mm.style.left=(r.left-R.left)+'px';mm.style.top=(r.bottom-R.top+6)+'px';
+  mm.querySelectorAll('[data-v]').forEach(d=>d.onclick=e=>{e.stopPropagation();const v=d.dataset.v;closeMenu();
+    if(kind==='month'){M.month=v===''?null:+v;updateMap()}else v===''?worldView():flyTown(v)});
+}
+function closeMenu(){const mm=$('mvmenu');if(mm)mm.style.display='none'}
+document.addEventListener('click',e=>{if(!e.target.closest?.('#mvmenu'))closeMenu()});
+
+function renderAbout(v){
+  const R=PLACES.find(p=>p.surf?.rules)?.surf.rules;
+  const rule=(k,r)=>r?`<div><span>${k}</span><span>${r.h_min}–${r.h_max} m · period ${r.t_min}+ s · wind under ${r.wind_light} km/h, or offshore under ${r.wind_offshore}, or cross under ${r.wind_cross} · ${r.min_hours}+ hours in a row</span></div>`:'';
+  v.innerHTML=`<div style="max-width:640px;line-height:18px">
+    <h3>how it works</h3>
+    <p>Every town is scored 0–100 on each criterion, on fixed scales, and the score is the weighted average. Change the weights on the ranking tab. Hover a column for its scale.</p>
+    <div class="lbl">surf: the Lazy Surfer idea, applied to history</div>
+    <p>Each town has one or more surf spots with the direction the beach faces and how sheltered it is. For every daylight hour from ${esc(PLACES.find(p=>p.surf?.years)?.surf.years||'2022–2025')} the offshore wave height (Open-Meteo marine model) is scaled by how squarely the swell hits that beach, then checked against the rules below together with wave period and the wind (9 km ECMWF model) relative to the beach. A spot has a good day when it's inside the rules for 2+ hours in a row. The town has a good day when any of its spots does.</p>
+    <div class="kv">${rule('beginner',R?.beginner)}${rule('intermediate',R?.intermediate)}</div>
+    <p class="hint">Heights are model heights, not face heights. Logged sessions (phase 4) will tune these ranges for you. Detailed wave history only starts in 2022, so the counts cover 4 years. Tide isn't used yet: the model has no tide history.</p>
+    <div class="lbl">limits worth knowing</div>
+    <p>Sun hours come from a weather model that reads high (one Portuguese town reads about 3,600 h a year against roughly 2,800 measured at the nearest station): use them to compare towns. Station records arrive with the research agent. Cost is a month for the household, as visitors on tourist visas: rent for a furnished 3-bedroom place about 1 km from the main beach, let for the stay length chosen at the top (2–3 or 4–6 months; 6 months or more is priced as back-to-back 4–6 month lets), researched per town, with figures marked "estimate" where no listing fit. Food is basics from Numbeo's country grocery prices with a town factor for tourist spots where only small shops are near, plus beef and lamb at local prices for the amounts set on the costs tab. Everything else is scaled by the World Bank price level. School fees, visas, flights and a car aren't in it. The costs tab also shows which towns price rent in US dollars, how long a tourist can stay, and how each country taxes a stay of 6 months or more. On the map, picking a town opens two panels: life on the left (cost, rental searches, shops, schools, hospitals, airports, time at home, language, travel advice) and surf on the right (good days by spot, and the wind: a rose of where it comes from in daylight hours, drawn on the ground round the spots, with the share of clean mornings and afternoons at each spot). The wind is one 9 km model point per town, so a town's spots share it and differ only by the way each beach faces. Safety and the economy are country-wide figures from the World Bank (Taiwan's from its own statistics office and central bank, since the World Bank doesn't cover it), and "stable economy" is economic data only: political risk isn't in it. Every surf spot was set from memory and is marked "not checked yet" until the research agent or you confirm it.</p>
+    <div class="lbl">sources</div>
+    <p>Open-Meteo (marine and historical weather APIs), World Bank Open Data, Numbeo (country price tables and beef prices, some town rents), local property and holiday-let sites for rents (listed on each town), shop and market reports for lamb, Smartraveller and embassies for stay limits, PwC tax summaries and the ATO for tax (listed on the costs tab), open.er-api.com (exchange rates); for the map's life panel, OpenStreetMap (shops, schools, hospitals), the OSRM router (drive times), Wikidata (population), Smartraveller (travel advice), the EF English Proficiency Index and Ookla's Speedtest Global Index (home broadband). Numbers are recomputed by <b>node agents/move-data.mjs all</b>.</p></div>`;
+}
+
+/* =====================================================================
+   AUTH (same flow as jobs.html, sign-in only)
+   ===================================================================== */
+const AU=$('auth'),EM=$('em'),PW=$('pw'),AM=$('amsg');
+function msg(t,ok){AM.textContent=t||'';AM.className=ok?'ok':''}
+function showAuth(text){AU.style.display='block';msg(text||'');PW.value='';setTimeout(()=>EM.focus(),30)}
+async function submit(){
+  const email=EM.value.trim(),pw=PW.value;msg('');
+  if(!email||!pw){msg('enter your email and password');return}
+  msg('…',true);
+  const{data,error}=await sb.auth.signInWithPassword({email,password:pw});
+  error?msg(error.message):await enter(data.user);
+}
+$('go').onclick=submit;[EM,PW].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
+$('forgot').onclick=async()=>{const email=EM.value.trim();if(!email){msg('enter your email first');return}
+  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/jobs.html'});
+  error?msg(error.message):msg('If that email has an account, a reset link is on its way.',true)};
+async function enter(u){
+  user=u;
+  try{await api.load()}catch(err){
+    const missing=/does not exist|schema cache|PGRST205|42P01/i.test((err.code||'')+' '+(err.message||''));
+    if(LOCAL){$('view').innerHTML=`<div class="empty">${esc(err.message)}</div>`;return}
+    showAuth(missing?'Signed in, but the move tables are missing. Run move-schema.sql in the Supabase SQL editor, then reload.':'Could not load: '+err.message);return}
+  AU.style.display='none';render();
+  const[ec,fx]=await Promise.allSettled([loadEconomy(),loadFX()]);
+  Object.keys(econCache).forEach(k=>delete econCache[k]);render();
+  if(ec.status==='rejected')status('World Bank data did not load: '+ec.reason.message);
+  else if(fx.status==='rejected')status('exchange rates did not load: '+fx.reason.message);
+}
+async function signOut(){await sb.auth.signOut();user=null;PLACES=[];PREFS={};showAuth()}
+async function boot(){
+  if(LOCAL){$('local').style.display='block';await enter(null);return}
+  if(!window.SUPABASE_URL||!window.SUPABASE_KEY||!window.supabase){showAuth('Not connected: config.js is missing its Supabase settings.');return}
+  sb=supabase.createClient(window.SUPABASE_URL,window.SUPABASE_KEY);
+  const{data:{session}}=await sb.auth.getSession();
+  session?await enter(session.user):showAuth();
+}
+boot();
+</script>
+</body>
+</html>
