@@ -65,8 +65,18 @@ async function rpc(fn, body) {
 /* ---------- towns ---------- */
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const key = p => `${p.country}-${slug(p.town)}`;
+// How hard each break is (seasons/catalogue/surf-difficulty.json, shared with Seasons) decides who it counts for, whatever the
+// break's own `levels` say: advanced and expert breaks count for nobody, and intermediate or intermediate+ never for beginners.
+const COUNTS_FOR = { 'beginner': ['beginner'], 'beginner–intermediate': ['beginner', 'intermediate'], 'intermediate': ['intermediate'],
+                     'intermediate+': ['intermediate'], 'advanced': [], 'expert': [] };
+const DIFFICULTY = (() => { try { return JSON.parse(readFileSync(join(here, '..', 'seasons', 'catalogue', 'surf-difficulty.json'), 'utf8')).breaks; } catch { return {}; } })();
 export function withIds(p) {
-  return { ...p, spots: (p.spots || []).map(s => ({ ...s, id: s.id || slug(s.name), exposure: s.exposure ?? 1, checked: s.checked ?? false })) };
+  return { ...p, spots: (p.spots || []).map(s => {
+    const id = s.id || slug(s.name), d = DIFFICULTY[`${key(p)}/${id}`];
+    if (d && !COUNTS_FOR[d.difficulty]) die(`${p.town}, ${s.name}: unknown difficulty "${d.difficulty}"`);
+    return { ...s, id, exposure: s.exposure ?? 1, checked: s.checked ?? false,
+      ...(d ? { difficulty: d.difficulty, evidence: d.evidence, difficulty_why: d.why, levels: COUNTS_FOR[d.difficulty] } : { difficulty: null }) };
+  }) };
 }
 // research facts (rent, groceries, …): per key, keep whichever copy is dated later, seed or Supabase
 // research: per top-level key, the newer of the seed's and Supabase's; `at` (a full timestamp) beats a bare date of the same day
@@ -80,7 +90,9 @@ function newerResearch(a = {}, b = {}) {
 function newerSpots(seed = [], remote = []) {
   if (!remote?.length) return seed;
   const byId = new Map(seed.map(x => [x.id || slug(x.name), x]));
-  return remote.map(r => { const s = byId.get(r.id || slug(r.name)); return s && (s.checked_at || '') > (r.checked_at || '') ? { ...r, ...s } : r; });
+  const have = new Set(remote.map(r => r.id || slug(r.name)));
+  return remote.map(r => { const s = byId.get(r.id || slug(r.name)); return s && (s.checked_at || '') > (r.checked_at || '') ? { ...r, ...s } : r; })
+    .concat(seed.filter(s => s.checked_at && !have.has(s.id || slug(s.name))));   // checked breaks added to the seed since
 }
 async function loadPlaces() {
   let seed = [];
@@ -280,11 +292,11 @@ export function computeTown(p, rules) {
       out[L] = perMonth(good[L], monthsWithData);
       for (const d of good[L]) townDays[L].add(d);
     }
-    out.anyone = perMonth(new Set([...good.beginner, ...good.intermediate]), monthsWithData);
+    out.anyone = !(s.levels || []).length ? null : perMonth(new Set([...good.beginner, ...good.intermediate]), monthsWithData);
     spots[s.id] = out;
   }
   const surf = { spots, years: climate.years, rules };
-  for (const L of LEVELS) surf[L] = p.spots.some(s => (s.levels || []).includes(L) && spots[s.id]) ? perMonth(townDays[L], monthsWithData) : null;
+  for (const L of LEVELS) surf[L] = Object.keys(spots).length ? perMonth(townDays[L], monthsWithData) : null;   // no break for a level: 0 days
   // "someone can surf": days good for at least one level at any spot. Days good for both = beginner + intermediate − anyone.
   surf.anyone = Object.keys(spots).length ? perMonth(new Set([...townDays.beginner, ...townDays.intermediate]), monthsWithData) : null;
   climate.sea = seaByMonth.map(a => r1(mean(a)));
@@ -346,6 +358,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   let { places, rules } = await loadPlaces();
   if (process.env.ONLY) places = places.filter(p => p.town.toLowerCase().includes(process.env.ONLY.toLowerCase()));   // ONLY=<part of a town name> node …
   log(`${places.length} towns, ${places.reduce((a, p) => a + p.spots.length, 0)} surf spots`);
+  const unrated = places.flatMap(p => p.spots.filter(s => !s.difficulty).map(s => `${p.town}: ${s.name}`));
+  if (unrated.length) (cmd === 'fetch' ? log : die)(`rate these breaks in seasons/catalogue/surf-difficulty.json first: ${unrated.join(', ')}`);
   if (cmd === 'fetch' || cmd === 'all') { const done = await fetchAll(places); if (!done && cmd === 'all') log('computing with what is cached so far'); }
   if (cmd === 'compute' || cmd === 'push' || cmd === 'all') {
     const computed = await computeAll(places, rules);

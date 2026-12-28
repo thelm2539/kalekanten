@@ -512,7 +512,7 @@ function weightBar(){
   return `<div id="weights"><span class="dim">weights, % of the score:</span>`+
     CRIT.map(c=>`<label title="${esc(c.why)}">${c.label}<input type="number" min="0" max="100" step="2.5" data-w="${c.k}" value="${w[c.k]}"></label>`).join('')+
     `<span class="${sc<50?'warn':'dim'}">surf + cost = ${Math.round(sc)}%${sc<50?' (under half)':''}${Math.abs(tot-100)>.01?` · they add up to ${r1(tot)}, so each counts as its share`:''}</span>`+
-    `<label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label></div>`;
+    `<label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label> ${STAR_KEY}</div>`;
 }
 function bindWeights(v){
   v.querySelectorAll('[data-w]').forEach(i=>i.onchange=()=>{
@@ -522,6 +522,10 @@ function bindWeights(v){
 function cell(v,raw){return `<span class="sc" title="${esc(raw)}">${v==null?'<span class="dim">–</span>':Math.round(v)}<i><b style="width:${v||0}%;background:${scoreColor(v)}"></b></i></span>`}
 function statusLinks(p){return `<span class="st">`+['candidate','shortlist','dropped'].map(s=>`<a data-st="${s}" data-id="${esc(p.id)}" class="${p.status===s?'on':''}">${s==='candidate'?'maybe':s}</a>`).join('')+`</span>`}
 function bindStatus(v){v.querySelectorAll('[data-st]').forEach(a=>a.onclick=async e=>{e.stopPropagation();const p=PLACES.find(x=>x.id===a.dataset.id);await api.setPlace(p,{status:a.dataset.st});render()})}
+/* ✶ = only one level is relevant: a break that counts for beginners or intermediates but not both, or a town whose breaks all do */
+const onlyLevel=x=>{const l=[...new Set(x.spots?x.spots.flatMap(s=>s.levels||[]):x.levels||[])];return l.length===1?l[0]:null};
+const star=(x,words)=>{const l=onlyLevel(x);return l?` <span title="${l} surf only" style="color:#c2410c;font-weight:600;white-space:nowrap">✶${words?`<small> ${l} only</small>`:''}</span>`:''};
+const STAR_KEY='<span class="hint"><span style="color:#c2410c">✶</span> surf for one level only, beginner or intermediate (hover to see which)</span>';
 function openTown(id){sel=PLACES.find(p=>p.id===id);tab='town';render();scrollTo(0,0)}
 
 function renderRanking(v){
@@ -529,7 +533,7 @@ function renderRanking(v){
   v.innerHTML=weightBar()+`<table><tr><th>#</th><th>town</th><th>score</th>${CRIT.map(c=>`<th title="${esc(c.why)}">${c.label}</th>`).join('')}<th>status</th></tr>`+
     rows.map(({p,s},i)=>`<tr class="row ${p.status==='dropped'?'drop':''}" data-id="${esc(p.id)}" style="cursor:pointer">
       <td class="dim">${i+1}</td>
-      <td class="town"><b>${esc(p.town)}</b>${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))}</span></td>
+      <td class="town"><b>${esc(p.town)}</b>${star(p)}${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))}</span></td>
       <td class="total" style="color:${scoreColor(s.total)}">${s.total==null?'–':Math.round(s.total)}</td>
       ${CRIT.map(c=>`<td>${cell(s[c.k],c.raw(p))}${c.k==='any'&&surfDays(p)?`<br><span class="sub">${surfDays(p).any} days</span>`:''}${c.k==='cost'&&costOf(p).total!=null?`<br><span class="sub">A$${money(costOf(p).total)}/mo</span>`:''}</td>`).join('')}
       <td>${statusLinks(p)}</td></tr>`).join('')+`</table>
@@ -580,11 +584,11 @@ function renderCosts(v){
   v.innerHTML=`<div id="weights"><span class="dim">a month for ${esc(HH())}, in A$, as visitors staying</span><b>${STAYS[st]}</b><span class="dim">(change it at the top) · meat a month:</span>
       <label>beef<input type="number" min="0" max="30" step="0.5" data-kg="beef" value="${kg.beef}"> kg</label>
       <label>lamb<input type="number" min="0" max="30" step="0.5" data-kg="lamb" value="${kg.lamb}"> kg</label>
-      <label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label></div>
+      <label><input type="checkbox" id="sd" ${showDropped?'checked':''} style="width:auto"> show dropped</label> ${STAR_KEY}</div>
     <table class="costs"><tr>${th('town','town')}${th('money','money','US$: the US dollar is the currency. Part US$: rent and tourist prices quoted in US$, local money in shops.')}${th('stay','tourist stay','days per entry'+(PROFILE.passports?' on an '+PROFILE.passports:'')+', and whether this stay length needs a border run or an extension')}${th('rent','rent','middle of the range for a furnished 3-bedroom let of this length; range and long lease below','r')}${th('food','food','basics plus beef and lamb; A$ a kg below','r')}${th('other','everything else','power, transport, phone, eating out, health','r')}${th('total','total','','r')}${th('tax','tax at 6+ months','if you stay 6 months or more. '+Object.values(RISK).map(r=>r[0]+': '+r[2]).join('. '))}</tr>`+
     rows.map(({p,c,m,t,s,need})=>{const M=MONEY[m.use]||MONEY.local,R=RISK[t?.risk];
       return `<tr class="row ${p.status==='dropped'?'drop':''}" data-id="${esc(p.id)}" style="cursor:pointer">
-      <td class="town"><b>${esc(p.town)}</b>${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(cname(p.country))}</span></td>
+      <td class="town"><b>${esc(p.town)}</b>${star(p)}${p.status==='shortlist'?' ★':''}<br><span class="sub">${esc(cname(p.country))}</span></td>
       <td>${chip(M[0],M[1],m.note)}</td>
       <td title="${esc(s?[s.t,...(s.notes||[])].filter(Boolean).join('; '):'')}">${s?s.days+' days':'–'}${need?`<br>${chip(need,'mid')}`:''}${s?.sub?`<br><span class="sub">${esc(s.sub)}</span>`:''}</td>
       <td class="r"><b>${money(c.rent)}</b><br><span class="sub">${c.rentLo!=null?money(c.rentLo)+'–'+money(c.rentHi):'long lease'}${c.lease!=null&&!c.rentIsLease?` · lease ${money(c.lease)}`:''}</span></td>
@@ -625,7 +629,7 @@ function renderMonths(v){
   v.innerHTML=`<div class="bar" style="margin-bottom:10px">show `+Object.entries(LAYERS).map(([k,x])=>`<a data-l="${k}" class="${layer===k?'on':''}" style="font-weight:${layer===k?700:400}">${x.label}</a>`).join('<span class="sep">·</span>')+`</div>
     <table class="mg"><tr><th>town</th>${MON.map(m=>`<th class="c">${m}</th>`).join('')}<th class="c">year</th></tr>`+
     ranked().map(({p})=>{const a=L.get(p)||[];const yr=L.days||layer==='beginner'||layer==='intermediate'||layer==='rain'?Math.round(sum(a)):r1(avg(a));
-      return `<tr class="row" data-id="${esc(p.id)}" style="cursor:pointer"><td class="town"><b>${esc(p.town)}</b> <span class="sub">${esc(p.country)}</span></td>`+
+      return `<tr class="row" data-id="${esc(p.id)}" style="cursor:pointer"><td class="town"><b>${esc(p.town)}</b>${star(p)} <span class="sub">${esc(p.country)}</span></td>`+
       MON.map((_,m)=>`<td class="c" style="background:${shade(L,a[m])}" title="${esc(p.town)}, ${MON[m]}${L.sub&&a[m]!=null?': '+wetsuit(a[m]):''}">${a[m]==null?'':L.fmt(a[m])}${L.sub&&a[m]!=null?`<br><span class="hint">${L.sub(a[m])}</span>`:''}</td>`).join('')+
       `<td class="c"><b>${a.length?yr:''}</b></td></tr>`}).join('')+`</table>
     <p class="hint">Good days: average per month over ${esc(PLACES.find(p=>p.surf?.years)?.surf.years||'2022–2025')}, any spot in town, 3+ daylight hours in a row inside the rules. Wetsuits by sea temperature are a rule of thumb.</p>`;
@@ -639,16 +643,17 @@ function renderTown(v){
   const s=scores(p),c=p.climate||{},su=p.surf||{},e=econ(p.country);
   const row=(label,a,fmt=r1,sub)=>`<tr><td>${label}</td>${MON.map((_,m)=>`<td class="n">${a?.[m]==null?'':fmt(a[m])}${sub&&a?.[m]!=null?`<br><span class="hint">${sub(a[m])}</span>`:''}</td>`).join('')}</tr>`;
   const spots=(p.spots||[]).map(sp=>{const d=su.spots?.[sp.id]||{};
-    return `<div class="spot"><b>${esc(sp.name)}</b>${sp.checked?'<span class="tag ok">checked</span>':'<span class="tag">not checked yet</span>'}
-      <div class="dim">faces ${compass(sp.facing)} (${sp.facing}°) · ${esc((sp.levels||[]).join(' + '))} · ${esc(sp.bottom||'')}${sp.exposure!=null&&sp.exposure<1?` · sheltered (${Math.round(sp.exposure*100)}% of swell)`:''}${sp.best_tide?' · best tide '+esc(sp.best_tide):''}
+    return `<div class="spot"><b>${esc(sp.name)}</b>${star(sp,1)} ${sp.checked?'<span class="tag ok">location checked</span>':'<span class="tag">location not checked</span>'}
+      <div class="dim">faces ${compass(sp.facing)} (${sp.facing}°) · <b>${esc(sp.difficulty||'not rated')}</b> · ${esc(sp.bottom||'')}${sp.exposure!=null&&sp.exposure<1?` · sheltered (${Math.round(sp.exposure*100)}% of swell)`:''}${sp.best_tide?' · best tide '+esc(sp.best_tide):''}
       · <a class="dim" href="https://www.openstreetmap.org/?mlat=${sp.lat}&mlon=${sp.lon}#map=15/${sp.lat}/${sp.lon}" target="_blank" rel="noopener">map</a></div>
+      <div class="dim">${(sp.levels||[]).length?'counts for '+esc(sp.levels.join(' and '))+' days':'too hard: not counted for anyone'}${sp.difficulty_why?' · '+esc(sp.difficulty_why):''}${sp.evidence==='thin'?' <span class="tag" style="margin:0">rating needs checking</span>':sp.evidence==='mixed'?' (guides disagree)':''}</div>
       ${sp.notes?`<div>${esc(sp.notes)}</div>`:''}
       ${d.grid?`<div class="hint">wave model point ${d.grid.map(x=>x.toFixed(2)).join(', ')}${d.step_deg?` (moved ${d.step_deg}° out to sea)`:''}</div>`:'<div class="hint">no wave data yet</div>'}</div>`}).join('');
   const spotRows=(p.spots||[]).map(sp=>{const d=su.spots?.[sp.id];if(!d)return'';
     return (d.beginner?row(`${esc(sp.name)}: beginner days`,d.beginner,x=>Math.round(x)):'')+(d.intermediate?row(`${esc(sp.name)}: intermediate days`,d.intermediate,x=>Math.round(x)):'')+
       row(`${esc(sp.name)}: typical wave m`,d.size)+row(`${esc(sp.name)}: % hours onshore wind`,d.onshore,x=>x)}).join('');
   v.innerHTML=`<div class="det"><div>
-    <h3>${esc(p.town)}</h3><div class="dim">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))} · ${statusLinks(p)}</div>
+    <h3>${esc(p.town)}${star(p,1)}</h3><div class="dim">${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))} · ${statusLinks(p)}</div>
     <div class="lbl">month by month <span class="hint">(${esc(c.years||'')}; sea ${esc(c.sea_years||'')})</span></div>
     <table><tr><th></th>${MON.map(m=>`<th class="n">${m}</th>`).join('')}</tr>
       ${row('<b>someone can surf</b>',su.anyone,x=>`<b>${Math.round(x)}</b>`)}${row('good for both levels',bothByMonth(su),x=>Math.round(x))}${row('nobody can surf',deadByMonth(su),x=>Math.round(x))}
@@ -1118,7 +1123,7 @@ function cardTown(p){
   const best=CRIT.reduce((a,c)=>(s[c.k]??-1)>(s[a.k]??-1)?c:a,CRIT[0]).k;
   const tile=(k,label,txt)=>`<div class="tile">${ringSvg(s[k])}<b>${label}</b><small>${txt}</small></div>`;
   const who=M.focus===p.id?'picked':M.hover===p.id?'under the pointer':'top of the ranking';
-  return `<div class="card"><div class="ch">${flag(p.country)} ${esc(p.town)}<span>${who}</span></div>
+  return `<div class="card"><div class="ch">${flag(p.country)} ${esc(p.town)}${star(p)}<span>${who}</span></div>
     <div class="row1"><div><div class="big">${s.total==null?'–':Math.round(s.total)}<span style="font-size:12px;color:#8a8a8e;font-weight:500"> / 100</span></div><div class="cap">#${i+1} of ${visible().length} · ${esc(p.region||'')}${p.region?', ':''}${esc(cname(p.country))}</div></div>
     <div class="bars">${CRIT.map(c=>`<i class="${c.k===best?'hi':''}" title="${c.label}: ${s[c.k]==null?'–':Math.round(s[c.k])}" style="height:${Math.max(3,(s[c.k]||0)*.34)}px"></i>`).join('')}</div></div>
     <div class="tiles">${tile('safe','Safety',e.hom==null?'no data':r1(e.hom)+' homicides /100k')}${tile('stable','Economy',e.infl==null?'no data':r1(e.infl)+'% inflation')}
@@ -1185,8 +1190,8 @@ function cardSpots(p){
   const sp=(p.spots||[]).slice(0,3),GOOD=goodMin();
   return `<div class="card"><div class="ch">Good days by spot<span>${LEVEL_LABEL[M.level].toLowerCase()} · ${M.month==null?'average month':MONTHS[M.month]}</span></div>
     ${sp.map((s,i)=>{const a=p.surf?.spots?.[s.id]?.[M.level],d=daysIn(a),col=SPOTC[i];
-      return `<div class="spr"><div class="nm" style="color:${col}">${esc(s.name)}</div>
-        ${d==null?`<div class="no">not a ${M.level} spot</div>`:`<div class="n">${Math.round(d)}<small> days</small></div>
+      return `<div class="spr"><div class="nm" style="color:${col}">${esc(s.name)}${star(s)}</div>
+        ${d==null?`<div class="no">${esc(s.difficulty||'')}: ${(s.levels||[]).length?'not counted for '+M.level+'s':'not counted'}</div>`:`<div class="n">${Math.round(d)}<small> days</small></div>
         <div class="sstrip">${a.map((v,m)=>`<i class="${m===M.month?'sel':''}" title="${MONTHS[m]}: ${v==null?'no data':Math.round(v)+' good days'}" style="height:${Math.max(2,(v||0)/31*26)}px;background:${v!=null&&v>=GOOD?col:mix('#ffffff',col,.35)}"></i>`).join('')}</div>`}</div>`}).join('')||'<div class="cap">no spots yet</div>'}
     <div class="foot">Bars: good days each month, January to December; full colour = ${GOOD}+.</div></div>`;
 }
@@ -1237,6 +1242,7 @@ function renderAbout(v){
     <p>Every town is scored 0–100 on each criterion, on fixed scales, and the score is the weighted average. Change the weights on the ranking tab. Hover a column for its scale.</p>
     <div class="lbl">surf: the Lazy Surfer idea, applied to history</div>
     <p>Each town has one or more surf spots with the direction the beach faces and how sheltered it is. For every daylight hour from ${esc(PLACES.find(p=>p.surf?.years)?.surf.years||'2022–2025')} the offshore swell height, without local wind waves (Open-Meteo marine model), is scaled by how squarely the swell hits that beach, then checked against the rules below together with wave period (long enough to be swell, not wind chop) and the wind (9 km ECMWF model) relative to the beach. A spot has a good day when it's inside the rules for 3+ hours in a row. The town has a good day when any of its spots does.</p>
+    <p><b>Difficulty</b> decides who a break counts for. Beginner days only come from beginner and beginner–intermediate breaks. Intermediate days come from beginner–intermediate, intermediate and intermediate+ breaks. Advanced and expert breaks count for nobody. Ratings were checked against surf guides, and where guides disagree the easier one is used. Each break's note says when they disagree. A ✶ marks a break, or a whole town, that only counts for one level.</p>
     <p><b>Someone can surf</b> is the surf score: days when any spot in town is good for a beginner or for an intermediate, as a share of the year. A day that suits both counts once. Beginner and intermediate days are still shown on their own, with no weight unless you give them one.</p>
     <div class="kv">${rule('beginner',R?.beginner)}${rule('intermediate',R?.intermediate)}</div>
     <p class="hint">Heights are model heights, not face heights. Logged sessions (phase 4) will tune these ranges for you. Detailed wave history only starts in 2022, so the counts cover 4 years. Tide isn't used yet: the model has no tide history.</p>
