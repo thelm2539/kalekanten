@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>Scrapbook / motor development</title>
+<style>
+body{margin:0;background:#fff;color:#353535;font:10px/16px Verdana,sans-serif;position:relative;min-height:1250px}
+#wrap{position:absolute;left:104px;width:960px}
+#logo{position:absolute;left:0;top:0;width:320px;height:62px;font:italic 30px/62px "Courier New",monospace;letter-spacing:-1px;color:#222}
+.bar{position:absolute;left:0;white-space:nowrap;font-weight:700;display:flex;gap:4px;align-items:baseline}
+#nav{top:75px}
+#ms{top:112px;gap:12px;flex-wrap:wrap;white-space:normal;width:960px}
+a{color:#000;text-decoration:none;font-weight:700;cursor:pointer}
+a:hover{text-decoration:underline}
+a.on{text-decoration:underline}
+a.dim{color:#999;font-weight:400}
+#stage{position:absolute;top:140px;left:0;width:600px;height:430px;background:#f7f6f2;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block}
+#scl{position:absolute;left:10px;bottom:8px;display:flex;gap:12px;font-weight:700}
+#hint{position:absolute;right:10px;bottom:8px;color:#999}
+#info{position:absolute;top:140px;left:628px;width:332px}
+#info h2{font:italic 22px/26px "Courier New",monospace;letter-spacing:-1px;margin:0 0 2px;color:#111}
+#info .win{color:#777;margin-bottom:10px}
+#info .lbl{font-weight:700;margin-top:12px}
+#info ul{margin:4px 0 0;padding-left:16px}
+#info li{margin-bottom:3px}
+.ring{display:inline-block;width:9px;height:9px;border:2px dashed #e0942a;border-radius:50%;vertical-align:-2px;margin-left:4px}
+#vr{color:#666;margin-top:12px;font-style:italic}
+#cdc{margin-top:10px}
+#late{margin-top:12px;color:#aa002c;display:none}
+#ager{position:absolute;top:592px;left:0;width:960px;display:flex;align-items:center;gap:12px;font-weight:700}
+#ager input[type=range]{flex:1;accent-color:#aa002c}
+#ager input[type=number]{width:38px;font:10px Verdana;border:1px solid #ccc;padding:2px 3px}
+#ao{min-width:170px}
+#strip{position:absolute;top:625px;left:0}
+#next{position:absolute;left:0;width:960px;display:flex;gap:16px}
+#next .c{flex:1;border-top:2px solid #000;padding-top:6px;cursor:pointer}
+#next .c:hover b{text-decoration:underline}
+#next .k{color:#999;font-weight:700}
+#next b{display:block;font-size:12px;line-height:18px}
+#foot{position:absolute;left:0;width:960px;color:#777;line-height:15px}
+#foot b{color:#353535}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="wrap">
+  <div id="logo">scrapbook</div>
+  <div id="nav" class="bar"><a href="index.html">projects</a><span> · </span><a href="calendar.html">weather calendar</a><span> · </span><a href="journal.html">journal</a><span> · </span><a href="jobs.html">jobs</a><span> · </span><a class="on">motor development</a></div>
+  <div id="ms" class="bar"></div>
+  <div id="stage">
+    <div id="scl"><a id="fe">early form</a><a id="fm">mature form</a><a id="fs" style="display:none">MIMo simulation</a><span style="color:#ccc">|</span><a id="slow">slow motion</a><a id="pause">pause</a><a id="reset">reset view</a></div>
+    <div id="hint">drag · scroll</div>
+  </div>
+  <div id="info">
+    <h2 id="nm"></h2>
+    <div class="win" id="win"></div>
+    <div class="lbl" id="fl"></div>
+    <div class="lbl">Look for<span class="ring"></span></div>
+    <ul id="lk"></ul>
+    <div id="vr"></div>
+    <div id="cdc"></div>
+    <div id="late"></div>
+  </div>
+  <div id="ager">
+    <span>age</span><input type="range" id="age" min="0" max="18" step="0.25" value="6"><span id="ao"></span>
+    <span style="font-weight:400;color:#777">born early?</span><input type="number" id="prem" min="0" max="16" value="0"><span style="font-weight:400;color:#777">weeks</span>
+  </div>
+  <svg id="strip" width="960"></svg>
+  <div id="next"></div>
+  <div id="foot"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+/* ================= data =================
+   WHO: WHO Multicentre Growth Reference Study Group (2006). WHO Motor Development Study:
+   windows of achievement for six gross motor development milestones. Acta Paediatrica Suppl 450:86-95, Table II.
+   Percentiles 1,3,5,10,25,50,75,90,95,97,99 in months (days / 30.4375).
+   CDC: 2022 "Learn the Signs. Act Early." milestones (Zubler et al., Pediatrics 2022): ages by which
+   most children (75% or more) show the skill. CDC has no milestone for crawling. */
+const PCT=[1,3,5,10,25,50,75,90,95,97,99];
+const CDC='https://www.cdc.gov/act-early/milestones-in-action/';
+const M=[
+ {id:'head',name:'Lifts head on tummy',src:'cdc',cdc:{age:2,txt:'Holds head up when on tummy',page:'2-months.html',lab:'2 months'},yaw:-70,
+  forms:{e:'Early: brief lifts, head turned to one side between tries',m:'Established: head held up steadily on forearms'},
+  look:{e:['Head lifts off the floor for a moment, then drops back','Elbows sit behind the shoulders, hips slightly bent'],
+        m:['Head held up and steady, face looking forward','Weight on the forearms, elbows under the shoulders','Turns head to follow something without collapsing']},
+  hl:{e:['head','neck'],m:['head','elbowL']},
+  v:'Babies who get less tummy time often lift later. Practice on a parent\'s chest counts too.'},
+ {id:'push',name:'Pushes up on straight arms',src:'cdc',cdc:{age:6,txt:'Pushes up with straight arms when on tummy',page:'6-months.html',lab:'6 months'},yaw:-70,
+  forms:{e:'Early: pushes up on forearms, then briefly onto hands',m:'Established: straight arms, shifts weight to reach'},
+  look:{e:['Presses through the forearms and lifts the chest','Back arches, belly stays on the floor'],
+        m:['Arms straight, chest and upper belly off the floor','Shifts weight onto one hand and reaches with the other']},
+  hl:{e:['elbowL','chest'],m:['handL','handR']},
+  v:'Pushing up on forearms appears around 4 months on CDC\'s photo library; straight arms follow.'},
+ {id:'roll',name:'Rolls tummy to back',src:'cdc',cdc:{age:6,txt:'Rolls from tummy to back',page:'6-months.html',lab:'6 months'},yaw:-80,
+  forms:{e:'Early: tips over, often by surprise',m:'Established: deliberate roll, hips and shoulders turn in turn'},
+  look:{e:['Head lifts and turns, one arm slides out, and over they go','The whole body turns as one block'],
+        m:['Turning starts at the hips or the shoulders and the rest follows','Can roll back again (back to tummy) on purpose']},
+  hl:{e:['head','elbowR'],m:['pelvis','chest']},
+  v:'Some babies roll back-to-tummy first, and a few hardly roll at all and go straight to sitting.'},
+ {id:'sit',name:'Sits without support',src:'who',p:[3.8,4.1,4.3,4.6,5.2,5.9,6.7,7.5,8.0,8.4,9.2],cdc:{age:9,txt:'Sits without support (and at 6 months: leans on hands to support herself)',page:'9-months.html',lab:'9 months'},yaw:-60,
+  forms:{e:'Early: propped on both hands (a "tripod" sit)',m:'Established: back upright, hands free'},
+  look:{e:['Leans forward with both hands on the floor in front','Rounded back, legs wide for a big base'],
+        m:['Sits upright with hands free to play','Reaches out to the side and comes back without toppling','Turns head and trunk to look around']},
+  hl:{e:['handL','chest'],m:['pelvis','handL']},
+  v:'Legs may be in a ring, a long sit or a W. All are common early on.'},
+ {id:'stasst',name:'Stands holding on',src:'who',p:[4.8,5.2,5.5,5.9,6.6,7.4,8.4,9.4,10.1,10.5,11.4],cdc:{age:12,txt:'Pulls up to stand',page:'1-year.html',lab:'1 year'},yaw:-105,prop:'table',
+  forms:{e:'Early: stands holding furniture, often bouncing',m:'Established: pulls up through half-kneeling'},
+  look:{e:['Holds a stable surface and takes weight through both feet','Knees bounce or lock straight; leans on the furniture'],
+        m:['Kneels, brings one foot forward (half-kneel), then pushes up','Lowers back down with control instead of falling']},
+  hl:{e:['footL','handR'],m:['kneeL','handL']},
+  v:'WHO counts this milestone as standing upright while holding a stable object. Pulling up to get there often comes a little later.'},
+ {id:'crawl',name:'Crawls on hands and knees',src:'who',p:[5.2,5.8,6.1,6.6,7.4,8.3,9.3,10.5,11.3,12.0,13.5],yaw:-70,
+  forms:{e:'Early: up on hands and knees, rocking',m:'Established: opposite arm and leg move together'},
+  look:{e:['Gets up on hands and knees with the belly clear of the floor','Rocks back and forth in place'],
+        m:['Opposite arm and leg move at the same time','Smooth rhythm, head up looking where they are going']},
+  hl:{e:['pelvis','handL'],m:['handL','kneeR']},
+  v:'4.3% of children in the WHO study never crawled on hands and knees, and still met the later milestones. Bottom-shuffling and belly-crawling are common alternatives.'},
+ {id:'cruise',name:'Cruises along furniture',src:'who',p:[5.9,6.6,6.9,7.4,8.2,9.0,10.0,11.0,11.8,12.4,13.7],cdc:{age:12,txt:'Walks, holding on to furniture',page:'1-year.html',lab:'1 year'},yaw:-115,prop:'table',
+  forms:{e:'Early: side-steps with both hands on the furniture',m:'Established: one hand, body turned the way they are going'},
+  look:{e:['Steps sideways: one foot out, the other follows','Both hands slide along the edge'],
+        m:['Holds on with one hand and faces the direction of travel','Lets go briefly to reach a nearby surface']},
+  hl:{e:['footL','handL'],m:['handR','footL']},
+  v:'WHO calls this "walking with assistance". Holding an adult\'s hands to walk counts too.'},
+ {id:'stand',name:'Stands alone',src:'who',p:[6.9,7.7,8.1,8.8,9.7,10.8,12.0,13.4,14.4,15.2,16.9],yaw:-55,
+  forms:{e:'Early: arms up high for balance, feet wide',m:'Established: arms relaxed, looks around'},
+  look:{e:['Arms held up and out ("high guard")','Feet wide apart, knees a little bent, small wobbles and corrections'],
+        m:['Arms down and relaxed','Can turn head and body to look around while standing']},
+  hl:{e:['handL','footR'],m:['footL','footR']},
+  v:'Plopping down onto the bottom is part of learning to stand, not a failure.'},
+ {id:'walk',name:'Walks alone',src:'who',p:[8.2,9.0,9.4,10.0,11.0,12.0,13.1,14.4,15.3,16.0,17.6],cdc:{age:15,txt:'Takes a few steps on his own (by 18 months: walks without holding on)',page:'15-months.html',lab:'15 months'},yaw:-55,
+  forms:{e:'Early: short, wide steps with arms up',m:'Established: narrower steps, arms swing'},
+  look:{e:['Short, wide steps; the whole foot lands at once','Arms up in high guard; stops and starts'],
+        m:['Steps narrow and heel lands first','Arms come down and swing opposite to the legs']},
+  hl:{e:['footL','handR'],m:['footL','handR']},
+  v:'Short spells of walking on tiptoes are common in new walkers.'}
+];
+
+/* ================= poses =================
+   all angles in degrees. root: pitch (90 = lying face down), roll (about the body's long axis), yaw.
+   sp = spine bend forward (+) / arch back (-), spz side bend, spy twist; nk = neck nod (+ chin down, - head up), nky turn.
+   per side (l/r prefix, or no prefix = both): hx hip flex, hz hip out, kx knee bend, ax ankle (+ toes down),
+   sx shoulder flex (+ arm forward/up), sz shoulder out, ex elbow bend. ox/oz slide the body on the floor (cm). */
+const SIDE=['hx','hz','kx','ax','sx','sz','ex'];
+const KEYS=['pitch','roll','sp','spz','spy','nk','nky','ox','oz',...SIDE.flatMap(k=>['l'+k,'r'+k])];
+function P(o){const p={};KEYS.forEach(k=>p[k]=0);for(const k in o){if(SIDE.includes(k)){p['l'+k]=o[k];p['r'+k]=o[k]}}for(const k in o){if(!SIDE.includes(k))p[k]=o[k]}return p}
+const K=(o,t=700,h=300)=>({p:P(o),t,h});
+
+const proneLegs={hx:-5,kx:15,hz:12,ax:30};
+const POSES={
+ head:{
+  e:[K({pitch:90,nky:70,nk:0,sx:35,ex:110,sz:25,hx:25,kx:40,hz:20,ax:20},900,700),
+     K({pitch:90,nky:0,nk:-55,sp:-10,sx:40,ex:110,sz:25,hx:25,kx:40,hz:20,ax:20},900,500),
+     K({pitch:90,nky:-70,nk:0,sx:35,ex:110,sz:25,hx:25,kx:40,hz:20,ax:20},900,700),
+     K({pitch:90,nky:0,nk:-55,sp:-10,sx:40,ex:110,sz:25,hx:25,kx:40,hz:20,ax:20},900,500)],
+  m:[K({pitch:90,sp:-22,nk:-55,sx:85,ex:95,sz:12,...proneLegs},900,900),
+     K({pitch:90,sp:-24,nk:-55,nky:35,sx:85,ex:95,sz:12,...proneLegs},900,700),
+     K({pitch:90,sp:-24,nk:-55,nky:-35,sx:85,ex:95,sz:12,...proneLegs},1200,700)]},
+ push:{
+  e:[K({pitch:90,sp:-18,nk:-45,sx:85,ex:95,sz:12,...proneLegs},900,600),
+     K({pitch:90,sp:-38,nk:-30,sx:95,ex:35,sz:14,...proneLegs},900,500)],
+  m:[K({pitch:90,sp:-45,nk:-25,sx:100,ex:5,sz:14,...proneLegs},900,700),
+     K({pitch:90,sp:-40,spz:-8,nk:-25,nky:-20,lsx:100,lex:5,lsz:18,rsx:130,rex:20,rsz:20,...proneLegs},900,700),
+     K({pitch:90,sp:-45,nk:-25,sx:100,ex:5,sz:14,...proneLegs},700,300),
+     K({pitch:90,sp:-40,spz:8,nk:-25,nky:20,rsx:100,rex:5,rsz:18,lsx:130,lex:20,lsz:20,...proneLegs},900,700)]},
+ roll:{
+  e:[K({pitch:90,roll:0,sp:-22,nk:-50,sx:85,ex:95,sz:12,...proneLegs},800,500),
+     K({pitch:90,roll:0,sp:-30,nk:-60,nky:-25,lsx:85,lex:95,lsz:12,rsx:60,rex:40,rsz:35,...proneLegs},500,100),
+     K({pitch:90,roll:-110,ox:-8,sp:-20,nk:-30,lsx:90,lex:60,lsz:40,rsx:40,rex:30,rsz:50,hx:10,kx:20,hz:15},380,0),
+     K({pitch:90,roll:-180,ox:-14,sp:0,nk:-10,sx:40,ex:70,sz:55,hx:45,kx:70,hz:30,ax:10},420,1300),
+     K({pitch:90,roll:-180,ox:-14,sp:0,nk:-10,sx:40,ex:70,sz:55,hx:45,kx:70,hz:30,ax:10},1,0),
+     K({pitch:90,roll:0,sp:-22,nk:-50,sx:85,ex:95,sz:12,...proneLegs},1,0)],
+  m:[K({pitch:90,roll:0,sp:-22,nk:-50,sx:85,ex:95,sz:12,...proneLegs},800,500),
+     K({pitch:90,roll:-40,spy:30,sp:-15,nk:-40,nky:-30,lsx:85,lex:95,lsz:12,rsx:70,rex:60,rsz:25,lhx:20,lkx:50,rhx:-5,rkx:15,hz:15},700,150),
+     K({pitch:90,roll:-110,spy:25,ox:-8,sp:-5,nk:-30,nky:-30,lsx:100,lex:40,lsz:30,rsx:40,rex:40,rsz:40,lhx:40,lkx:60,rhx:10,rkx:20,hz:15},700,100),
+     K({pitch:90,roll:-180,ox:-14,sp:0,nk:-10,sx:40,ex:70,sz:55,hx:50,kx:70,hz:30,ax:10},700,900),
+     K({pitch:90,roll:-130,spy:-25,ox:-9,sp:-5,nk:-30,nky:30,lsx:40,lex:40,lsz:40,rsx:110,rex:40,rsz:30,rhx:50,rkx:60,lhx:10,lkx:20,hz:15},800,100),
+     K({pitch:90,roll:-60,spy:-20,ox:-4,sp:-15,nk:-40,nky:20,lsx:70,lex:60,lsz:25,rsx:85,rex:95,rsz:12,rhx:20,rkx:40,lhx:-5,lkx:15,hz:15},700,100)]},
+ sit:{
+  e:[K({pitch:12,sp:55,nk:-55,sx:40,ex:0,sz:14,hx:80,kx:50,hz:40,ax:-10},900,300),
+     K({pitch:14,sp:62,nk:-60,sx:45,ex:0,sz:14,hx:80,kx:50,hz:40,ax:-10},900,200),
+     K({pitch:10,sp:48,nk:-50,sx:35,ex:5,sz:14,hx:80,kx:50,hz:40,ax:-10},900,200)],
+  m:[K({pitch:2,sp:5,nk:5,sx:30,ex:50,sz:10,hx:88,kx:30,hz:32,ax:-10},900,600),
+     K({pitch:4,sp:6,spz:-14,spy:-20,nk:5,nky:-30,lsx:60,lsz:70,lex:10,rsx:20,rex:40,rsz:15,hx:88,kx:30,hz:32,ax:-10},1000,500),
+     K({pitch:2,sp:5,nk:5,sx:30,ex:50,sz:10,hx:88,kx:30,hz:32,ax:-10},900,300),
+     K({pitch:4,sp:6,spz:14,spy:20,nk:5,nky:30,rsx:60,rsz:70,rex:10,lsx:20,lex:40,lsz:15,hx:88,kx:30,hz:32,ax:-10},1000,500),
+     K({pitch:2,sp:5,nk:5,sx:30,ex:50,sz:10,hx:88,kx:30,hz:32,ax:-10},900,300)]},
+ stasst:{
+  e:[K({pitch:14,sp:5,nk:-10,sx:78,ex:20,sz:8,hx:22,kx:12,hz:10,ax:-8,oz:-2},700,100),
+     K({pitch:18,sp:8,nk:-10,sx:74,ex:30,sz:8,hx:40,kx:45,hz:10,ax:-25,oz:-2},380,0),
+     K({pitch:12,sp:5,nk:-12,sx:80,ex:15,sz:8,hx:18,kx:5,hz:10,ax:-5,oz:-2},380,0),
+     K({pitch:18,sp:8,nk:-10,sx:74,ex:30,sz:8,hx:40,kx:45,hz:10,ax:-25,oz:-2},380,0),
+     K({pitch:12,sp:5,nk:-12,sx:80,ex:15,sz:8,hx:18,kx:5,hz:10,ax:-5,oz:-2},380,500)],
+  m:[K({pitch:8,sp:5,nk:-5,sx:85,ex:25,sz:10,hx:5,kx:95,hz:8,ax:60,oz:-10},900,500),
+     K({pitch:12,sp:8,nk:-8,sx:90,ex:35,sz:10,lhx:85,lkx:85,lax:-5,rhx:0,rkx:95,rax:60,hz:8,oz:-8},900,400),
+     K({pitch:20,sp:10,nk:-10,sx:80,ex:30,sz:10,lhx:60,lkx:70,lax:-15,rhx:30,rkx:50,rax:0,hz:10,oz:-4},700,100),
+     K({pitch:12,sp:5,nk:-12,sx:78,ex:15,sz:8,hx:18,kx:6,hz:10,ax:-5,oz:-2},700,900),
+     K({pitch:20,sp:10,nk:-10,sx:80,ex:30,sz:10,lhx:60,lkx:70,lax:-15,rhx:30,rkx:50,rax:0,hz:10,oz:-4},800,100),
+     K({pitch:12,sp:8,nk:-8,sx:90,ex:35,sz:10,lhx:85,lkx:85,lax:-5,rhx:0,rkx:95,rax:60,hz:8,oz:-8},700,200)]},
+ crawl:{
+  e:[K({pitch:88,sp:0,nk:-55,sx:88,ex:0,sz:8,hx:88,kx:92,hz:12,ax:30},800,100),
+     K({pitch:84,sp:5,nk:-50,sx:68,ex:0,sz:8,hx:118,kx:112,hz:12,ax:30,oz:-7},700,100),
+     K({pitch:90,sp:-4,nk:-58,sx:100,ex:0,sz:8,hx:72,kx:84,hz:12,ax:30,oz:3},700,100)],
+  m:[K({pitch:88,nk:-55,spz:5,lsx:108,rsx:74,ex:0,sz:8,rhx:108,lhx:70,kx:92,hz:12,ax:30},520,0),
+     K({pitch:88,nk:-55,sx:90,ex:12,sz:8,hx:88,kx:96,hz:12,ax:30},260,0),
+     K({pitch:88,nk:-55,spz:-5,rsx:108,lsx:74,ex:0,sz:8,lhx:108,rhx:70,kx:92,hz:12,ax:30},260,0),
+     K({pitch:88,nk:-55,sx:90,ex:12,sz:8,hx:88,kx:96,hz:12,ax:30},260,0)]},
+ cruise:{
+  e:[K({pitch:12,sp:4,nk:-10,sx:76,ex:20,lsz:14,rsz:4,hx:15,kx:10,hz:8,ax:-5},700,200),
+     K({pitch:12,sp:4,spz:-6,nk:-10,sx:76,ex:20,lsz:30,rsz:2,hx:15,kx:12,lhz:24,rhz:2,ax:-5,ox:2},600,100),
+     K({pitch:12,sp:4,spz:5,nk:-10,sx:76,ex:20,lsz:14,rsz:14,hx:15,kx:10,hz:10,ax:-5,ox:10},600,100),
+     K({pitch:12,sp:4,nk:-10,sx:76,ex:20,lsz:4,rsz:14,hx:15,kx:10,hz:8,ax:-5,ox:12},500,300),
+     K({pitch:12,sp:4,spz:6,nk:-10,sx:76,ex:20,rsz:30,lsz:2,hx:15,kx:12,rhz:24,lhz:2,ax:-5,ox:10},600,100),
+     K({pitch:12,sp:4,spz:-5,nk:-10,sx:76,ex:20,lsz:14,rsz:14,hx:15,kx:10,hz:10,ax:-5,ox:2},600,100)],
+  m:[K({pitch:8,spy:-35,nk:0,nky:-35,lsx:20,lex:40,lsz:20,rsx:70,rex:20,rsz:30,lhx:22,rhx:-5,kx:12,lkx:20,hz:6,ax:-5,ox:4},500,0),
+     K({pitch:8,spy:-35,nk:0,nky:-35,lsx:20,lex:40,lsz:20,rsx:70,rex:20,rsz:30,rhx:22,lhx:-5,kx:12,rkx:20,hz:6,ax:-5,ox:9},500,0),
+     K({pitch:8,spy:-35,nk:0,nky:-35,lsx:20,lex:40,lsz:20,rsx:70,rex:20,rsz:30,lhx:22,rhx:-5,kx:12,lkx:20,hz:6,ax:-5,ox:14},500,600),
+     K({pitch:8,spy:-35,nk:0,nky:-35,lsx:20,lex:40,lsz:20,rsx:70,rex:20,rsz:30,hx:10,kx:10,hz:6,ax:-5,ox:4},900,300)]},
+ stand:{
+  e:[K({pitch:4,sp:6,nk:0,sx:35,sz:75,ex:95,hx:12,kx:14,hz:16,ax:-6},800,200),
+     K({pitch:8,sp:8,spz:-5,nk:2,sx:40,sz:85,ex:90,hx:14,kx:16,hz:16,ax:-8},600,100),
+     K({pitch:1,sp:4,spz:4,nk:-2,sx:30,sz:70,ex:100,hx:10,kx:10,hz:16,ax:-4},600,100),
+     K({pitch:6,sp:6,nk:0,lsx:45,lsz:90,rsx:30,rsz:65,ex:95,hx:13,kx:15,hz:16,ax:-6},600,200)],
+  m:[K({pitch:2,sp:2,nk:0,sx:5,sz:12,ex:25,hx:4,kx:4,hz:7},900,600),
+     K({pitch:2,sp:2,spy:-25,nk:0,nky:-35,sx:5,sz:12,ex:25,lsx:-5,rsx:20,hx:4,kx:4,hz:7},1100,600),
+     K({pitch:2,sp:2,nk:0,sx:5,sz:12,ex:25,hx:4,kx:4,hz:7},900,300),
+     K({pitch:2,sp:2,spy:25,nk:0,nky:35,sx:5,sz:12,ex:25,rsx:-5,lsx:20,hx:4,kx:4,hz:7},1100,600)]},
+ walk:{
+  e:[K({pitch:6,sp:6,spz:4,sx:35,sz:75,ex:95,lhx:28,lkx:12,lax:-2,rhx:-6,rkx:12,rax:5,hz:16},380,0),
+     K({pitch:8,sp:6,spz:-5,sx:35,sz:75,ex:95,lhx:5,lkx:8,rhx:22,rkx:42,rax:10,hz:16},300,0),
+     K({pitch:6,sp:6,spz:-4,sx:35,sz:75,ex:95,rhx:28,rkx:12,rax:-2,lhx:-6,lkx:12,lax:5,hz:16},380,0),
+     K({pitch:8,sp:6,spz:5,sx:35,sz:75,ex:95,rhx:5,rkx:8,lhx:22,lkx:42,lax:10,hz:16},300,0)],
+  m:[K({pitch:3,sp:3,spy:8,lsx:-20,rsx:25,sz:8,ex:20,lhx:30,lkx:4,lax:-14,rhx:-12,rkx:10,rax:12,hz:6},340,0),
+     K({pitch:4,sp:3,lsx:0,rsx:5,sz:8,ex:20,lhx:5,lkx:10,lax:0,rhx:25,rkx:50,rax:15,hz:6},300,0),
+     K({pitch:3,sp:3,spy:-8,rsx:-20,lsx:25,sz:8,ex:20,rhx:30,rkx:4,rax:-14,lhx:-12,lkx:10,lax:12,hz:6},340,0),
+     K({pitch:4,sp:3,rsx:0,lsx:5,sz:8,ex:20,rhx:5,rkx:10,rax:0,lhx:25,lkx:50,lax:15,hz:6},300,0)]}
+};
+
+/* ================= scene ================= */
+const host=document.getElementById('stage'), W=600, H=430;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+host.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xf7f6f2);
+const camera=new THREE.PerspectiveCamera(32,W/H,1,2000);
+const CAM0=new THREE.Vector3(70,70,150), TGT0=new THREE.Vector3(0,20,0);
+camera.position.copy(CAM0);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.copy(TGT0);controls.enablePan=false;controls.minDistance=70;controls.maxDistance=320;
+controls.maxPolarAngle=Math.PI*0.495;controls.enableDamping=true;controls.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff,0xd8d2c6,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.9);sun.position.set(60,140,80);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:10,far:400});sun.shadow.radius=6;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xfff4ea,0.6);fill.position.set(-80,40,-60);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(140,64),new THREE.MeshStandardMaterial({color:0xefece5,roughness:1}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+const skin=new THREE.MeshStandardMaterial({color:0xd9c9bb,roughness:0.82});
+const cloth=new THREE.MeshStandardMaterial({color:0xf4f2ee,roughness:0.95});
+const parts=[], marks={};
+const D=Math.PI/180;
+function cap(parent,r,len,axis,center,mat=skin){
+  const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,10,20),mat);m.castShadow=true;m.receiveShadow=true;
+  const dir=new THREE.Vector3(...axis).normalize();
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+  m.position.set(...center);parent.add(m);
+  const c=new THREE.Vector3(...center);
+  parts.push({o:parent,a:c.clone().addScaledVector(dir,len/2),b:c.clone().addScaledVector(dir,-len/2),r});
+  return m;
+}
+function ball(parent,r,center,scale=[1,1,1],mat=skin){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,28,20),mat);m.scale.set(...scale);m.position.set(...center);
+  m.castShadow=true;parent.add(m);
+  const c=new THREE.Vector3(...center);parts.push({o:parent,a:c,b:c,r:r*Math.min(...scale)});return m;
+}
+function grp(parent,pos,name){const g=new THREE.Group();g.position.set(...pos);parent.add(g);if(name)marks[name]=g;return g}
+function mark(parent,pos,name){const g=new THREE.Object3D();g.position.set(...pos);parent.add(g);marks[name]=g}
+
+/* ================= body sizes =================
+   Measurements from MIMo's growth model (mimoGrowth/data/params.json, MIMo v2, MIT licence,
+   https://github.com/trieschlab/MIMo). Each is a*ln(age_months + b) + c, fitted by the MIMo team
+   to AnthroKids infant measurements. MIMo has no torso length, so (like MIMo) the torso scales with hip breadth. */
+const GROW={
+ head_circumference_cm:[3.422233376936088,0.4314657418774473,37.31165274139079],
+ hip_breadth_cm:[1.4341760046387282,0.10499418458476285,12.989858733010582],
+ shoulder_elbow_length_cm:[6.5045706363457585,15.341494584054242,-6.973972371838398],
+ upper_arm_circumference_cm:[1.1122546914444784,0.10000000000000002,11.760055532402925],
+ elbow_hand_length_cm:[6.649244197461142,10.672098608301102,-1.116669546093675],
+ forearm_circumference_cm:[1.0425480634537803,0.10000000000000075,11.800470420518526],
+ hand_length_cm:[1.807893920763198,4.065326075899756,3.8602500628577907],
+ hand_breadth_cm:[0.5576097173905573,2.759629199815948,3.011226156774235],
+ rump_knee_length_cm:[2122.3908171324115,5009.376435062313,-18066.617685980164],
+ mid_thigh_circumference_cm:[7.152278614284938,9.10593915972378,1.40667810434768],
+ knee_sole_length_cm:[18.77345106119117,36.83828214163621,-52.962767853311384],
+ calf_circumference_cm:[2.156721075077345,0.7477700715477089,12.567056487136343],
+ foot_length_cm:[6.915336579236893,21.513614075129805,-13.159730009798846],
+ foot_breadth_cm:[3.137812149969795,28.236151712915987,-6.896841220624604]
+};
+const gm=(k,a)=>GROW[k][0]*Math.log(a+GROW[k][1])+GROW[k][2];
+function sizes(a){
+  a=Math.min(24,Math.max(0,a));const c=k=>gm(k,a),R=k=>c(k)/(2*Math.PI);
+  const footB=c('foot_breadth_cm');
+  return {t:c('hip_breadth_cm')/16.6,head:R('head_circumference_cm'),
+    ua:c('shoulder_elbow_length_cm')*0.8,uaR:R('upper_arm_circumference_cm')*0.95,
+    fa:c('elbow_hand_length_cm')-c('hand_length_cm'),faR:R('forearm_circumference_cm')*0.92,
+    handL:c('hand_length_cm'),hand:c('hand_breadth_cm')*0.58,
+    th:c('rump_knee_length_cm')*0.7,thR:R('mid_thigh_circumference_cm'),
+    sh:c('knee_sole_length_cm')-footB*0.8,shR:R('calf_circumference_cm'),
+    foot:c('foot_length_cm'),footR:footB*0.5};
+}
+
+const yawG=new THREE.Group();scene.add(yawG);
+let slide,root,sp1,sp2,neck,S,builtAge=-1;const J={};
+function build(a){
+  if(slide){yawG.remove(slide);slide.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  parts.length=0;for(const k in marks)delete marks[k];
+  S=sizes(a);const t=S.t,h=S.head/7.8;
+  slide=grp(yawG,[0,0,0]);
+  root=grp(slide,[0,0,0],'pelvis');
+  cap(root,7.2*t,6*t,[1,0,0],[0,0.5*t,0],cloth);                  // nappy / pelvis
+  sp1=grp(root,[0,4*t,0]);
+  cap(sp1,8.2*t,6*t,[0,1,0],[0,4*t,0.6*t]);                        // belly
+  sp2=grp(sp1,[0,8*t,0],'chest');
+  cap(sp2,7.4*t,7*t,[1,0,0],[0,3.5*t,0]);                          // chest and shoulders
+  neck=grp(sp2,[0,7.5*t,0],'neck');
+  const head=grp(neck,[0,2*t,0]);
+  const hc=[0,S.head*0.92,0.6*h];
+  ball(head,S.head,hc,[1,1.04,1.07]);
+  mark(head,[0,hc[1]+h,0],'head');
+  for(const x of [1,-1])ball(head,1.7*h,[7.4*h*x,hc[1]-0.4*h,0],[0.6,1,1]);   // ears
+  ball(head,1.3*h,[0,hc[1]-1.4*h,hc[2]+7.8*h]);                     // nose: which way the face points
+  for(const s of ['l','r']){
+    const x=s==='l'?1:-1,U=s==='l'?'L':'R';
+    const sh=J[s+'sh']=grp(sp2,[(7.4+2.2)*t*x,4.2*t,0]);
+    cap(sh,S.uaR,S.ua*0.8,[0,1,0],[0,-S.ua/2,0]);
+    const el=J[s+'el']=grp(sh,[0,-S.ua,0],'elbow'+U);
+    cap(el,S.faR,S.fa*0.8,[0,1,0],[0,-S.fa/2,0]);
+    const hy=-S.fa-S.handL*0.3;
+    ball(el,S.hand,[0,hy,0.3*h],[0.95,1.15,1.1]);mark(el,[0,hy,0],'hand'+U);
+    const hp=J[s+'hp']=grp(root,[4.4*t*x,-1.5*t,0]);
+    cap(hp,S.thR,S.th*0.8,[0,1,0],[0,-S.th/2,0.3*t]);
+    const kn=J[s+'kn']=grp(hp,[0,-S.th,0],'knee'+U);
+    cap(kn,S.shR,S.sh*0.82,[0,1,0],[0,-S.sh/2,0]);
+    const an=J[s+'an']=grp(kn,[0,-S.sh,0],'foot'+U);
+    cap(an,S.footR,Math.max(0.5,S.foot-2*S.footR),[0,0,1],[0,-S.footR*0.4,S.foot/2-S.footR*1.3]);
+  }
+  // table top at about chest height for this body
+  const hipH=S.th+S.sh+S.footR*1.2,topY=hipH+14*t;
+  top.position.y=topY;legs.forEach(l=>{l.scale.y=(topY-2)/34;l.position.y=(topY-2)/2});
+  builtAge=a;
+}
+/* table prop (low sofa / coffee table height) */
+const table=new THREE.Group();
+const wood=new THREE.MeshStandardMaterial({color:0xc9b79c,roughness:0.85});
+const top=new THREE.Mesh(new THREE.BoxGeometry(90,4,34),wood);top.castShadow=top.receiveShadow=true;table.add(top);
+const legs=[[-40,-13],[40,-13],[-40,13],[40,13]].map(([x,z])=>{const l=new THREE.Mesh(new THREE.BoxGeometry(4,34,4),wood);l.position.set(x,17,z);l.castShadow=true;table.add(l);return l});
+table.position.set(0,0,26);yawG.add(table);table.visible=false;
+
+/* highlight rings */
+const ringMat=new THREE.MeshBasicMaterial({color:0xe0942a,transparent:true,opacity:0.9,depthTest:false});
+const rings=[0,1].map(()=>{const r=new THREE.Mesh(new THREE.TorusGeometry(6,0.45,8,48),ringMat);r.renderOrder=10;scene.add(r);return r});
+
+/* ================= posing ================= */
+const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0);
+function apply(p){
+  qa.setFromAxisAngle(X,p.pitch*D);qb.setFromAxisAngle(Y,p.roll*D);root.quaternion.copy(qa).multiply(qb);
+  sp1.rotation.set(p.sp/2*D,p.spy/2*D,-p.spz/2*D);sp2.rotation.set(p.sp/2*D,p.spy/2*D,-p.spz/2*D);
+  neck.rotation.set(p.nk*D,p.nky*D,0,'YXZ');
+  for(const s of ['l','r']){const m=s==='l'?1:-1;
+    J[s+'hp'].rotation.set(-p[s+'hx']*D,0,m*p[s+'hz']*D);
+    J[s+'kn'].rotation.set(p[s+'kx']*D,0,0);
+    J[s+'an'].rotation.set(p[s+'ax']*D,0,0);
+    J[s+'sh'].rotation.set(-p[s+'sx']*D,0,m*p[s+'sz']*D);
+    J[s+'el'].rotation.set(-p[s+'ex']*D,0,0);
+  }
+  slide.position.set(p.ox,0,p.oz);ground();
+}
+function ground(){
+  root.position.set(0,0,0);yawG.updateMatrixWorld(true);
+  let lo=1e9;const va=new THREE.Vector3(),vb=new THREE.Vector3();
+  for(const q of parts){va.copy(q.a).applyMatrix4(q.o.matrixWorld);vb.copy(q.b).applyMatrix4(q.o.matrixWorld);lo=Math.min(lo,va.y-q.r,vb.y-q.r)}
+  root.position.y=-lo;yawG.updateMatrixWorld(true);
+}
+/* ================= MIMo simulation playback =================
+   sim/<task>.json is written by motor-sim/export.py: per frame, each MIMo body's rotation
+   from its rest pose, already in this page's axes. Joint rotation = parent^-1 * child. */
+const SIM={roll:'rollover',stasst:'standup'},clips={};
+for(const [mid,name] of Object.entries(SIM))
+  fetch(`sim/${name}.json`).then(r=>r.ok?r.json():null).then(c=>{if(c){clips[mid]=c;render()}}).catch(()=>{});
+const SIMJ=[['root','hip',null],['sp1','lower_body','hip'],['sp2','chest','lower_body'],['neck','head','chest'],
+  ['lsh','left_upper_arm','chest'],['lel','left_lower_arm','left_upper_arm'],['rsh','right_upper_arm','chest'],['rel','right_lower_arm','right_upper_arm'],
+  ['lhp','left_upper_leg','hip'],['lkn','left_lower_leg','left_upper_leg'],['lan','left_foot','left_lower_leg'],
+  ['rhp','right_upper_leg','hip'],['rkn','right_lower_leg','right_upper_leg'],['ran','right_foot','right_lower_leg']];
+const sq={},tq=new THREE.Quaternion(),pq=new THREE.Quaternion();
+function applySim(c,t){
+  const n=c.frames.length,hold=c.fps,f=(t*c.fps)%(n+hold),i=Math.min(n-1,Math.floor(f)),j=Math.min(n-1,i+1),w=Math.min(1,f-i);
+  c.bodies.forEach((b,k)=>{const a=c.frames[i][k],z=c.frames[j][k];
+    (sq[b]||(sq[b]=new THREE.Quaternion())).set(a[1],a[2],a[3],a[0]);tq.set(z[1],z[2],z[3],z[0]);sq[b].slerp(tq,w)});
+  const obj={root,sp1,sp2,neck};
+  for(const [jn,b,par] of SIMJ){const o=obj[jn]||J[jn];
+    if(par)o.quaternion.copy(pq.copy(sq[par]).invert().multiply(sq[b]));else o.quaternion.copy(sq[b])}
+  slide.position.set(0,0,0);ground();
+}
+const isSim=()=>form==='s'&&!!clips[cur.id];
+const lerpP=(a,b,t)=>{const o={};for(const k of KEYS)o[k]=a[k]+(b[k]-a[k])*t;return o};
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+
+/* ================= player ================= */
+let cur=M[3],form='e',ki=0,from={...POSES.sit.e[0].p},now={...POSES.sit.e[0].p},t0=0,speed=1,paused=false,clock=0,last=performance.now(),switching=true;
+let yawFrom=cur.yaw,yawT=0;
+function go(m,setAge){
+  yawFrom=yawG.rotation.y/D;yawT=clock;cur=m;ki=0;from={...now};t0=clock;switching=true;
+  if(setAge)age.value=String(typ(m));
+  render();
+}
+function frame(ts){
+  const dt=Math.min(64,ts-last);last=ts;if(!paused)clock+=dt*speed;
+  const pf=form==='s'?'m':form,ks=POSES[cur.id][pf],k=ks[ki%ks.length],tt=switching?900:k.t,el=clock-t0;
+  if(el<tt)now=lerpP(from,k.p,ease(el/tt));
+  else{now={...k.p};if(el>=tt+k.h){from={...k.p};ki=(ki+1)%ks.length;t0=clock;switching=false}}
+  const yt=Math.min(1,(clock-yawT)/900);yawG.rotation.y=(yawFrom+(cur.yaw-yawFrom)*ease(yt))*D;
+  if(isSim())applySim(clips[cur.id],(clock-t0)/1000);else apply(now);
+  table.visible=cur.prop==='table'&&!isSim();
+  const pulse=1+0.08*Math.sin(ts/220);
+  rings.forEach((r,i)=>{const n=cur.hl[form==='s'?'m':form][i];r.visible=!!n;if(!n)return;
+    marks[n].getWorldPosition(r.position);r.quaternion.copy(camera.quaternion);
+    const s=(n==='head'?1.75*S.head/7.8:n==='pelvis'||n==='chest'?1.6*S.t:Math.max(0.8,S.t))*pulse;r.scale.set(s,s,s)});
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);
+}
+
+/* ================= age model ================= */
+const age=document.getElementById('age'),prem=document.getElementById('prem');
+const typ=m=>m.src==='who'?m.p[5]:m.cdc.age;
+function pctAt(m,a){ // % of children who have reached a WHO milestone by age a (linear between WHO percentiles)
+  const p=m.p;if(a<=p[0])return Math.max(0,a-(p[0]-1))*1;if(a>=p[10])return 99.5;
+  for(let i=0;i<10;i++)if(a<=p[i+1])return PCT[i]+(PCT[i+1]-PCT[i])*(a-p[i])/(p[i+1]-p[i]);
+}
+const corr=()=>Math.max(0,+age.value-(+prem.value||0)/4.345);
+const fmtA=a=>{a=Math.round(a*4)/4;const mo=Math.floor(a),w=Math.round((a-mo)*4.345);return mo+' mo'+(w?' '+w+' wk':'')};
+
+/* ================= UI ================= */
+const $=id=>document.getElementById(id);
+$('ms').innerHTML=M.map((m,i)=>`<a data-i="${i}">${m.name.toLowerCase()}</a>`).join('');
+$('ms').onclick=e=>{const i=e.target.dataset.i;if(i!=null)go(M[+i],true)};
+const setForm=f=>{form=f;go(cur,false)};
+$('fe').onclick=()=>setForm('e');$('fm').onclick=()=>setForm('m');$('fs').onclick=()=>setForm('s');
+$('slow').onclick=()=>{speed=speed===1?0.35:1;render()};
+$('pause').onclick=()=>{paused=!paused;render()};
+$('reset').onclick=()=>{camera.position.copy(CAM0);controls.target.copy(TGT0)};
+age.oninput=()=>{const a=corr();let pick=M[0];for(const m of M)if(typ(m)<=a+0.5)pick=m;if(pick!==cur)go(pick,false);else render()};
+prem.oninput=()=>render();
+
+const SX=a=>200+a*(740/18), ROW=22, TOPY=18;
+function render(){
+  const a=corr(),real=+age.value;
+  if(Math.abs(a-builtAge)>0.05)build(a);
+  [...$('ms').children].forEach(x=>x.classList.toggle('on',M[+x.dataset.i]===cur));
+  if(form==='s'&&!clips[cur.id])form='m';
+  $('fs').style.display=clips[cur.id]?'':'none';
+  $('fe').classList.toggle('on',form==='e');$('fm').classList.toggle('on',form==='m');$('fs').classList.toggle('on',form==='s');
+  $('slow').classList.toggle('on',speed!==1);$('pause').textContent=paused?'play':'pause';
+  $('nm').textContent=cur.name;
+  $('win').innerHTML=cur.src==='who'
+    ?`Window ${cur.p[0]}–${cur.p[10]} months (WHO, 1st–99th percentile). Half of children by ${cur.p[5]} months.`
+    :`Most children (3 in 4) by ${cur.cdc.age} months (CDC). No WHO window exists for this one.`;
+  const clip=isSim()?clips[cur.id]:null;
+  $('fl').textContent=clip?`MIMo simulation: ${clip.what}`+(clip.policy==='model'?'':' (no trained agent yet: the body only settles under gravity)'):cur.forms[form];
+  $('lk').innerHTML=(clip?['A simulated infant body learning by trial and error in a physics engine, not a recording of a real child',
+    'Compare it with the early and mature forms: real babies move more smoothly and in more varied ways']:cur.look[form]).map(s=>`<li>${s}</li>`).join('');
+  $('vr').textContent=cur.v;
+  $('cdc').innerHTML=cur.cdc?`See real children: <a href="${CDC+cur.cdc.page}" target="_blank" rel="noopener">CDC Milestones in Action, ${cur.cdc.lab} »</a><br><span style="color:#999">"${cur.cdc.txt}"</span>`
+    :`<span style="color:#999">CDC's milestone checklist does not include crawling.</span>`;
+  const end=cur.src==='who'?cur.p[10]:null;
+  $('late').style.display=end&&a>end?'block':'none';
+  $('late').textContent=end?`Almost every child in the WHO study did this by ${end} months. If a child of this age isn't doing it yet, it's worth mentioning to a health visitor or GP.`:'';
+  $('ao').textContent=fmtA(real)+(+prem.value?` (corrected ${fmtA(a)})`:'');
+
+  // window strip
+  const rows=[...M].sort((x,y)=>typ(x)-typ(y));
+  let s=`<g font-family="Verdana" font-size="10">`;
+  for(let m=0;m<=18;m+=3)s+=`<line x1="${SX(m)}" x2="${SX(m)}" y1="${TOPY-6}" y2="${TOPY+rows.length*ROW}" stroke="#eee"/><text x="${SX(m)}" y="${TOPY+rows.length*ROW+14}" text-anchor="middle" fill="#999">${m} mo</text>`;
+  rows.forEach((m,i)=>{const y=TOPY+i*ROW,on=m===cur;
+    s+=`<g data-i="${M.indexOf(m)}" style="cursor:pointer"><rect x="0" y="${y-4}" width="960" height="${ROW}" fill="transparent"/>
+      <text x="0" y="${y+9}" font-weight="${on?700:400}" fill="${on?'#000':'#555'}" ${on?'text-decoration="underline"':''}>${m.name.toLowerCase()}</text>`;
+    if(m.src==='who')s+=`<rect x="${SX(m.p[0])}" y="${y}" width="${SX(m.p[10])-SX(m.p[0])}" height="11" rx="2" fill="${on?'#3d3d3d':'#cfcac2'}"/>`;
+    if(m.cdc){const cx=SX(m.cdc.age);s+=`<path d="M${cx} ${y-1}l5 6.5-5 6.5-5-6.5z" fill="${on?'#aa002c':'#fff'}" stroke="#aa002c"/>`}
+    s+=`</g>`});
+  s+=`<line x1="${SX(a)}" x2="${SX(a)}" y1="${TOPY-10}" y2="${TOPY+rows.length*ROW}" stroke="#aa002c" stroke-width="2"/>`;
+  s+=`<text x="200" y="${TOPY-6}" fill="#999"><tspan fill="#555">▬</tspan> WHO window, 1st–99th percentile   <tspan fill="#aa002c">◇</tspan> CDC: most children (3 in 4) by this age</text></g>`;
+  const st=$('strip');st.setAttribute('height',TOPY+rows.length*ROW+24);st.innerHTML=s;
+  st.querySelectorAll('g[data-i]').forEach(g=>g.onclick=()=>go(M[+g.dataset.i],true));
+  const sh=TOPY+rows.length*ROW+24;
+  // coming next
+  const nx=rows.filter(m=>m.src==='who'?pctAt(m,a)<50:a<m.cdc.age).slice(0,3);
+  const ahead=Math.min(18,a+2);
+  $('next').style.top=(625+sh+18)+'px';
+  $('next').innerHTML=nx.length?nx.map(m=>{
+    const why=m.src==='who'
+      ?`window ${m.p[0]}–${m.p[10]} months · about ${Math.round(pctAt(m,ahead))}% of children do this by ${fmtA(ahead)}, ${Math.round(pctAt(m,a))}% by now`
+      :`most children by ${m.cdc.age} months (CDC)`;
+    return `<div class="c" data-i="${M.indexOf(m)}"><span class="k">coming next</span><b>${m.name}</b>${why}</div>`}).join('')
+    :`<div style="color:#777">By ${fmtA(a)} most children have reached all the milestones shown here.</div>`;
+  $('next').querySelectorAll('.c').forEach(c=>c.onclick=()=>go(M[+c.dataset.i],true));
+  $('foot').style.top=(625+sh+18+70)+'px';
+}
+$('foot').innerHTML=`<b>About this model.</b> The baby is a simplified 3D figure posed by hand to show each movement; it is not a recording of a real child. Age windows come from the
+<a href="https://www.who.int/tools/child-growth-standards/standards/motor-development-milestones" target="_blank" rel="noopener">WHO Motor Development Study</a>
+(816 healthy children in Ghana, India, Norway, Oman and the USA; Acta Paediatrica 2006, Suppl 450:86–95). "Coming next" reads the study's percentile tables at your child's age and two months on.
+Earlier milestones use <a href="https://www.cdc.gov/act-early/milestones/" target="_blank" rel="noopener">CDC's 2022 milestones</a>, which mark the age by which most children (75% or more) show a skill.
+Children vary a lot, and most reach these milestones in a different order from the one shown: in the WHO study only 42% followed the textbook sequence.
+Body proportions change with age using the growth model from <a href="https://github.com/trieschlab/MIMo" target="_blank" rel="noopener">MIMo</a>
+(López, Mattern, Triesch et al., "MIMo grows!", 2025), fitted to AnthroKids measurements of infants; MIMo is MIT licensed, copyright (c) 2025 Francisco M. López, Dominik Mattern, Miles Lenz, Pierre Schumacher, Marcel C. Raabe, Markus R. Ernst, Arthur Aubret, Jochen Triesch.
+This page describes typical development; it can't assess a child. If you're worried about a child's movement, talk to a health visitor, GP or paediatrician.`;
+render();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

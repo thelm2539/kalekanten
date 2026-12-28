@@ -2,3 +2,11 @@ agents/.env
 agents/out/
 .DS_Store
 agents/private/
+motor-sim/vendor/
+motor-sim/.venv/
+motor-sim/models/
+motor-sim/logs/
+__pycache__/
+# Seasons: the town catalogue and its data stay local until the list is expanded beyond the original shortlist
+seasons/catalogue/
+seasons/data.json

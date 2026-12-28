@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Surf model / seabed map</title>
+<style>
+/* page frame: the scrapbook's header, then the map view as on move.html */
+body{margin:0;background:#fff;color:#353535;font:10px/16px Verdana,sans-serif}
+#top{display:flex;align-items:baseline;gap:22px;padding:0 28px;height:62px}
+#logo{font:italic 30px/62px "Courier New",monospace;letter-spacing:-1px;color:#222;white-space:nowrap}
+#nav{font-weight:700;display:flex;gap:6px;white-space:nowrap}
+#nav a{color:#000;text-decoration:none}#nav a:hover,#nav a.on{text-decoration:underline}
+#nav .sep{color:#bbb;font-weight:400}
+
+#mv{position:relative;margin:0 28px 28px;height:calc(100vh - 90px);min-height:640px;border-radius:24px;overflow:hidden;background:#fafaf9;
+  font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1c1c1e;-webkit-font-smoothing:antialiased}
+#mv #gl{position:absolute;inset:0}
+#mv .fade{position:absolute;left:0;right:0;bottom:0;height:120px;pointer-events:none;
+  background:linear-gradient(to top,rgba(250,250,249,.9) 0,rgba(250,250,249,.55) 45%,rgba(250,250,249,0) 100%)}
+#mv .top{position:absolute;left:28px;right:28px;top:24px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:3}
+#mv .pills,#mv .rb{display:flex;gap:8px;pointer-events:auto}
+#mv button{font:inherit;color:inherit;cursor:pointer}
+#mv .pill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(0,0,0,.07);
+  background:rgba(255,255,255,.92);box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:12px;font-weight:500;white-space:nowrap}
+#mv .pill:hover{background:#fff}
+#mv .pill svg{opacity:.7}
+#mv .pill .car{opacity:.45;margin-left:1px}
+#mv .seg{display:flex;height:30px;border-radius:15px;background:rgba(255,255,255,.92);border:1px solid rgba(0,0,0,.07);padding:2px;box-shadow:0 1px 2px rgba(0,0,0,.05);box-sizing:border-box}
+#mv .seg button{border:0;background:none;border-radius:13px;padding:0 11px;font-size:12px;font-weight:500;color:#8a8a8e}
+#mv .seg button.on{background:#1c1c1e;color:#fff}
+#mv .seg.sm{height:24px;display:inline-flex}
+#mv .seg.sm button{font-size:11px;padding:0 9px}
+#mv .round{width:30px;height:30px;border-radius:15px;border:1px solid rgba(0,0,0,.07);background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+#mv .round:hover{background:#fff}
+#mv .head{position:absolute;left:340px;top:76px;pointer-events:none;max-width:400px;z-index:2}
+#mv .head .hl{font-size:30px;font-weight:600;letter-spacing:-.6px;line-height:36px}
+#mv .head .hl small{font-size:14px;color:#8a8a8e;font-weight:500;letter-spacing:0}
+#mv .head .hc{color:#8a8a8e;font-size:12px}
+#mv .menu{position:absolute;display:none;z-index:6;min-width:200px;max-height:440px;overflow:auto;padding:6px;border-radius:12px;background:rgba(255,255,255,.98);
+  border:1px solid rgba(0,0,0,.07);box-shadow:0 10px 30px rgba(0,0,0,.10)}
+#mv .menu div{padding:6px 9px;border-radius:7px;font-size:12px;cursor:pointer;white-space:nowrap}
+#mv .menu div:hover{background:#f2f2f0}
+#mv .menu div.on{font-weight:600}
+#mv .menu .grp{color:#8a8a8e;font-size:11px;cursor:default;padding-top:9px}
+#mv .menu .grp:hover{background:none}
+#mv .menu small{color:#8a8a8e;margin-left:6px}
+#mv .side{position:absolute;top:68px;bottom:14px;width:302px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:2px 4px 2px 2px;scrollbar-width:thin;box-sizing:border-box;z-index:2;pointer-events:none}
+#mv .side.l{left:14px}
+#mv .side.r{right:14px}
+#mv .card{pointer-events:auto;flex:none;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(0,0,0,.06);
+  border-radius:16px;padding:13px 14px 12px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04);box-sizing:border-box}
+#mv .ch{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;margin-bottom:8px;gap:8px}
+#mv .ch span{font-weight:400;color:#8a8a8e;font-size:11px}
+#mv .big{font-size:22px;font-weight:600;letter-spacing:-.4px;line-height:26px}
+#mv .big small{font-size:12px;font-weight:500;color:#8a8a8e;letter-spacing:0}
+#mv .cap{color:#8a8a8e;font-size:11px;margin-top:1px}
+#mv .foot{color:#8a8a8e;font-size:11px;margin-top:7px;line-height:15px}
+#mv .gauge{position:relative;height:12px;border-radius:6px;margin:16px 0 4px}
+#mv .gauge .mk{position:absolute;top:-7px;width:0;height:26px;margin-left:-1px;border-left:2px solid #1c1c1e;transition:left .12s}
+#mv .gauge .mk:before,#mv .gauge .mk:after{content:"";position:absolute;left:-6px;border:5px solid transparent}
+#mv .gauge .mk:before{top:-3px;border-top:6px solid #1c1c1e}
+#mv .gauge .mk:after{bottom:-3px;border-bottom:6px solid #1c1c1e}
+#mv .ticks{display:flex;justify-content:space-between;color:#a5a5a8;font-size:9px}
+#mv .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+#mv .tile{background:#f4f4f2;border-radius:10px;padding:7px 8px 6px}
+#mv .tile b{display:block;font-size:12px;font-weight:600;margin-top:2px}
+#mv .tile small{display:block;color:#8a8a8e;font-size:10px;line-height:13px}
+#mv .tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;background:#eef4fb;color:#2f6fb0}
+#mv .tag.grey{background:#f2f2f0;color:#8a8a8e}
+#mv .ch span.tag{font-size:10px;font-weight:600;color:#2f6fb0}
+#mv .ch span.tag.grey{color:#8a8a8e}
+#mv .kvs>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:11px;padding:5px 0;border-top:1px solid #f0f0ee}
+#mv .kvs>div>span:first-child{color:#8a8a8e;white-space:nowrap}
+#mv .kvs>div>span:last-child{text-align:right}
+#mv .kvs a{color:inherit}
+#mv .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #f0f0ee;font-size:12px}
+#mv .tg:first-of-type{border-top:0;padding-top:0}
+#mv .tg small{display:block;color:#8a8a8e;font-size:10px;line-height:13px}
+#mv .sw{position:relative;flex:none;width:30px;height:18px;border-radius:9px;border:0;background:#e4e4e2;padding:0;transition:background .15s}
+#mv .sw:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+#mv .sw[aria-checked=true]{background:#1c1c1e}
+#mv .sw[aria-checked=true]:after{left:14px}
+#mv .sw:disabled{opacity:.4;cursor:default}
+#mv .lgd{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin-top:6px;font-size:10px;color:#6a6a6e}
+#mv .lgd i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#mv .xs svg{display:block;width:100%;height:auto;margin-top:4px}
+#mv .xs .empty{color:#8a8a8e;font-size:11px;line-height:16px;padding:6px 0 2px}
+#mv .btn{border:0;border-radius:12px;height:24px;padding:0 10px;font-size:11px;font-weight:600;background:#1c1c1e;color:#fff}
+#mv .btn.ghost{background:#f2f2f0;color:#1c1c1e}
+#mv .dock{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:2px;padding:4px;border-radius:14px;background:#1c1c1e;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:3}
+#mv .dock button{width:34px;height:30px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:#9a9aa0}
+#mv .dock button:hover,#mv .dock button.on{background:#333336;color:#fff}
+#mv .msg{position:absolute;left:332px;bottom:24px;color:#8a8a8e;font-size:11px;z-index:3;max-width:calc(50% - 360px)}
+#mv .msg.err{color:#aa002c}
+#mv .msg a{color:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+#mv.drawing #gl canvas{cursor:crosshair}
+#mv .maplibregl-ctrl-attrib{font-size:9px}
+#mv .maplibregl-ctrl-bottom-right{right:326px}
+/* place labels on the map, as move.html's town labels */
+.tm{display:flex;align-items:center;gap:5px;cursor:pointer;font:500 11px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1c1c1e}
+.tm .dot{width:9px;height:9px;border-radius:5px;background:#3d9df0;box-shadow:0 0 0 2.5px rgba(255,255,255,.95),0 1px 3px rgba(0,0,0,.25);flex:none}
+.tm .lb{display:none;align-items:center;gap:4px;padding:4px 7px;border-radius:8px;background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.12);white-space:nowrap}
+.tm.open .lb{display:flex}
+.tm .lb b{font-weight:600;color:#3d9df0}
+.tm.brk .dot{background:#1c1c1e}
+.tm.focus .lb{box-shadow:0 0 0 1.5px #1c1c1e,0 2px 8px rgba(0,0,0,.15)}
+/* surf cameras: a small dark camera badge; their view is the cone on the map */
+.tm.cam .dot{width:15px;height:15px;border-radius:5px;background:#1c1c1e;display:grid;place-items:center}
+.tm.cam .lb small{color:#6a6a6e;font-weight:400}
+.tm.cam a{color:inherit;text-decoration:none}
+.pin{width:12px;height:12px;border-radius:6px;background:#fff;border:3px solid #1c1c1e;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.pin.ab{width:18px;height:18px;border-radius:9px;border:0;background:#1c1c1e;color:#fff;font:700 10px/18px ui-sans-serif,system-ui,sans-serif;text-align:center}
+
+/* narrower windows: the right-hand cards open from the dock's layers button */
+@media (min-width:761px) and (max-width:1180px){
+  #mv .side.r{display:none}
+  #mv.panel .side.r{display:flex}
+  #mv .head{right:24px}
+  #mv .maplibregl-ctrl-bottom-right{right:0}
+  #mv .msg{max-width:none;right:24px;left:330px;bottom:60px}
+}
+/* phones: the map fills the screen, the left cards sit at the bottom, the right ones open from the dock */
+@media (max-width:760px){
+  #top{height:44px;padding:0 12px;gap:10px;align-items:center}#logo{font-size:19px;line-height:44px;flex:none}#nav{font-size:11px;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none}
+  #mv{margin:0;border-radius:0;height:calc(100svh - 44px);min-height:520px}
+  #mv .top{left:10px;right:10px;top:10px}
+  #mv .pills{flex-wrap:wrap;gap:6px}
+  #mv .head{left:14px;top:52px;right:14px}
+  #mv .head .hl{font-size:22px;line-height:28px}
+  #mv .side.l{top:auto;bottom:62px;left:8px;right:8px;width:auto;max-height:46%;flex-direction:column-reverse}
+  #mv .side.r{display:none;left:8px;right:8px;top:52px;bottom:62px;width:auto}
+  #mv.panel #mvright{display:flex}
+  #mv.panel #mvleft,#mv.panel .head{display:none}
+  #mv .side.l .card.opt{display:none}
+  #mv.xsopen .side.l .card.opt{display:block}
+  #mv.xsopen .side.l .card.depth{display:none}
+  #mv .msg{left:14px;bottom:auto;top:52px;max-width:none}
+  #mv .maplibregl-ctrl-bottom-right{right:0;bottom:56px}
+  #mv .dock{bottom:10px}
+}
+</style>
+</head>
+<body>
+<div id="top"><div id="logo">surf model</div>
+  <div id="nav"><a href="../../index.html">projects</a><span class="sep">·</span><a class="on" href="./">seabed map</a></div></div>
+
+<div id="mv">
+  <div id="gl"></div><div class="fade"></div>
+  <div class="top"><div class="pills" id="mvpills"></div><div class="rb" id="mvbtns"></div></div>
+  <div class="head" id="mvhead"></div>
+  <div class="side l" id="mvleft"></div><div class="side r" id="mvright"></div>
+  <div class="dock" id="mvdock"></div>
+  <div class="menu" id="mvmenu" role="menu"></div>
+  <div class="msg" id="mvmsg" aria-live="polite"></div>
+</div>
+
+<script type="module">
+import * as D from './dem.mjs?v=2f00a26d';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ML_VER='6.23.0',ML_URL=`https://cdn.jsdelivr.net/npm/maplibre-gl@${ML_VER}/dist/maplibre-gl.mjs`,ML_CSS=`https://cdn.jsdelivr.net/npm/maplibre-gl@${ML_VER}/dist/maplibre-gl.css`;
+const MAP_STYLE='https://tiles.openfreemap.org/styles/positron';
+const narrow=()=>matchMedia('(max-width:760px)').matches;
+const PAD=()=>narrow()?{top:60,bottom:120,left:10,right:10}:innerWidth<=1180?{top:60,bottom:60,left:330,right:20}:{top:60,bottom:60,left:330,right:330};
+
+/* ---------------- places: our breaks (from the brief), north to south, then the coast north to south ---------------- */
+// facing: the way the beach looks out to sea (degrees), used as the camera bearing and for the default cross-section
+const BREAKS=[
+  // South Narrawallee: the sandy corner at the south end of Narrawallee Beach, north of Bannister Head (pin from a local
+  // surfer, 26 Dec 2026). It replaces a 'Narrawallee' point 300 m off the rock outcrop, in 6.6 m of water: not a surf spot
+  {id:'south-narrawallee',name:'South Narrawallee',lat:-35.31601,lon:150.472414,facing:80,note:'sandy corner by Bannister Head'},
+  // North Mollymook: the corner at the north end of Mollymook Beach, under Bannister Head (pin from the same local surfer).
+  // Lacey's Right: the right off the rocks at Flat Rock, the south end of Mollymook Beach (position from Google Maps).
+  // They replace one 'Mollymook Beach' point at -35.32, 150.48, which sat by Bannister Head on the Narrawallee side
+  {id:'north-mollymook',name:'North Mollymook',lat:-35.325282,lon:150.48209,facing:130,note:'sandy corner under Bannister Head'},
+  {id:'laceys-right',name:"Lacey's Right",lat:-35.3399387,lon:150.4769633,facing:60,note:'right off the rocks at Flat Rock'},
+  {id:'collers',name:'Golf Course Reef (Collers)',lat:-35.343,lon:150.479,facing:85,note:'reef'},
+  {id:'bommie',name:'Ulladulla Bommie',lat:-35.36,lon:150.48,facing:95,note:'offshore reef; position to be checked'},
+  {id:'rennies',name:'Rennies Beach',lat:-35.366,lon:150.476,facing:100,note:'beach'},
+];
+// Surf cameras near our breaks. Surfline doesn't publish where its cameras are: these positions and directions are
+// estimated from each camera's picture (26 Dec 2026) and the Mollymook surf club's position on OpenStreetMap.
+// Surfline lists no camera for Narrawallee or Golf Course Reef (Collers).
+const SL_MOLLYMOOK='https://www.surfline.com/surf-report/mollymook-beach/584204204e65fad6a7709437';
+const CAMS=[
+  {id:'cam-mollymook',name:'Mollymook',by:'Surfline',lat:-35.3388,lon:150.4736,bearing:20,fov:60,range:1800,
+    looks:'north up Mollymook Beach to Bannister Head, with North Mollymook in the distance (1.7 km); South Narrawallee is behind the head, out of sight',url:SL_MOLLYMOOK},
+  {id:'cam-south-mollymook',name:'South Mollymook',by:'Surfline',lat:-35.3390,lon:150.4739,bearing:98,fov:60,range:800,
+    looks:'east, straight out to sea over the south end of the beach. Lacey\'s Right is 300 m away on a bearing of about 110°, inside this estimated view, but no reef showed in the picture when checked: to confirm on the cam',url:SL_MOLLYMOOK},
+];
+const COAST=[
+  ['Tweed Heads',-28.17,153.55],['Byron Bay',-28.64,153.62],['Yamba',-29.44,153.36],['Coffs Harbour',-30.30,153.14],
+  ['Port Macquarie',-31.43,152.92],['Forster',-32.18,152.52],['Newcastle',-32.93,151.78],['Terrigal',-33.45,151.45],
+  ['Manly',-33.80,151.29],['Bondi',-33.89,151.28],['Cronulla',-34.06,151.16],['Wollongong',-34.43,150.90],
+  ['Jervis Bay',-35.06,150.76],['Ulladulla',-35.36,150.47],['Batemans Bay',-35.71,150.19],['Narooma',-36.22,150.13],
+  ['Merimbula',-36.89,149.92],['Eden',-37.07,149.91]].map(([name,lat,lon])=>({id:name.toLowerCase().replace(/\W+/g,'-'),name,lat,lon}));
+const NSW_WIDE={center:[151.55,-32.75],zoom:5.55,pitch:0,bearing:0},NSW_NARROW={center:[151.75,-32.95],zoom:5.05,pitch:0,bearing:0};
+const nswView=()=>innerWidth<=760?NSW_NARROW:NSW_WIDE;
+const touch=matchMedia('(pointer:coarse)').matches;
+const byId=id=>BREAKS.find(p=>p.id===id)||COAST.find(p=>p.id===id);
+const ALIAS={narrawallee:'south-narrawallee',mollymook:'north-mollymook'};   // old links
+
+/* ---------------- state ---------------- */
+const S={place:null,threeD:false,layers:{depth:true,relief:true,iso:true,land:false},hover:null,pin:null,xs:null,drawing:0,drawA:null,panel:false};
+let ml,map,ready=false,placeMk=new Map(),pinMk=null,abMk=[];
+const ICON={
+  globe:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4"/></svg>',
+  pin:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 14.5s4.6-4.3 4.6-8a4.6 4.6 0 0 0-9.2 0c0 3.7 4.6 8 4.6 8z"/><circle cx="8" cy="6.5" r="1.6"/></svg>',
+  car:'<svg class="car" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3.5l3 3 3-3"/></svg>',
+  list:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>',
+  ruler:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 11.5l10-10 3 3-10 10z"/><path d="M4.5 8.5l1.5 1.5M6.5 6.5l1 1M8.5 4.5l1.5 1.5"/></svg>',
+  layers:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg>',
+  info:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8h.01"/></svg>',
+};
+
+/* ---------------- depth colours (also the gauge) ---------------- */
+// the survey's range (0-50 m) gets the colour; past the shelf the sea fades to a quiet grey-blue
+const DEPTH=[[0,'#dff1f7'],[1,'#cdeaf5'],[3,'#b3def2'],[6,'#97cfee'],[10,'#7cbde8'],[15,'#68afe2'],[20,'#59a1db'],[30,'#4c91d1'],[50,'#4482c5'],[100,'#6c97c8'],[250,'#8ba9cd'],[1000,'#a3b6cf'],[5000,'#aebdd0']];
+const GAUGE_MAX=50;
+const gaugeCss=()=>'linear-gradient(90deg,'+DEPTH.filter(([d])=>d<=GAUGE_MAX).map(([d,c])=>`${c} ${d/GAUGE_MAX*100}%`).join(',')+')';
+const colourExpr=()=>['interpolate',['linear'],['elevation'],...DEPTH.slice().reverse().flatMap(([d,c])=>[-d,c]),0.05,'rgba(0,0,0,0)'];
+
+/* ---------------- map ---------------- */
+async function start(){
+  if(!document.querySelector('link[data-ml]')){const l=document.createElement('link');l.rel='stylesheet';l.href=ML_CSS;l.dataset.ml='1';document.head.appendChild(l)}
+  try{ml=await import(ML_URL)}catch(e){msg('The map library did not load: '+e.message,true);return}
+  ml.addProtocol('seabed',D.demProtocol);
+  ml.addProtocol('nswover',D.overlayProtocol);
+  ml.addProtocol('seabedgap',D.gapProtocol);
+  D.net.onchange=netMsg;
+  map=new ml.Map({container:'gl',style:MAP_STYLE,...nswView(),maxPitch:75,attributionControl:{compact:true},renderWorldCopies:false,
+    customAttribution:'Seabed: NSW Marine LiDAR 2018, DCCEEW · Seabed type: NSW Seabed Landforms · Terrain: AWS Terrain Tiles'});
+  map.setPadding(PAD());
+  render();
+  map.on('style.load',()=>{
+    map.setProjection({type:'globe'});
+    try{map.setSky({'sky-color':'#fafaf9','horizon-color':'#fafaf9','fog-color':'#fafaf9','atmosphere-blend':['interpolate',['linear'],['zoom'],0,.6,6,0]})}catch{}
+    calmStyle();addSeabed();
+  });
+  map.on('load',()=>{ready=true;buildPlaceMarkers();buildCamMarkers();labelState();render();viewStats();const h=ALIAS[location.hash.slice(1)]||location.hash.slice(1);if(byId(h))flyTo(h)});
+  let raf=0;map.on('move',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;labelState()})});
+  map.on('moveend',()=>{viewStats()});
+  map.on('mousemove',e=>onHover(e.lngLat));
+  map.getCanvas().addEventListener('mouseleave',()=>{S.hover=null;if(!S.pin)cardsLeft()});
+  map.on('click',e=>onClick(e.lngLat));
+  map.on('sourcedata',e=>{if(e.sourceId==='dem'&&e.isSourceLoaded)viewStats()});
+  $('mv').tabIndex=0;
+  window.seabed={map,S,D};   // for checking from the console
+  $('mv').addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if(S.drawing){S.drawing=0;S.drawA=null;clearAB();render()}}});
+  addEventListener('resize',()=>{map.setPadding(PAD())});
+}
+// quieter base map, as move.html: one land and one sea colour, few labels until close in
+const LAND='#f3f3f2',SEA='#e7e9ec';
+function calmStyle(){
+  const paint=(id,k,v)=>{try{map.setPaintProperty(id,k,v)}catch{}};
+  for(const l of map.getStyle().layers){
+    if(l.id==='background')paint(l.id,'background-color',LAND);
+    else if(l.id==='water')paint(l.id,'fill-color',SEA);
+    else if(/^(park|landcover_wood|landuse_residential|road_area_pier)$/.test(l.id))paint(l.id,'fill-color',LAND);
+    else if(/^waterway/.test(l.id))paint(l.id,'line-color',SEA);
+    else if(/^boundary/.test(l.id)){paint(l.id,'line-color','#ffffff');paint(l.id,'line-width',['interpolate',['linear'],['zoom'],1,.8,6,1.6])}
+    if(l.type==='symbol'&&!/country|continent/i.test(l.id))map.setLayerZoomRange(l.id,Math.max(l.minzoom||0,/place_(city|capital)/.test(l.id)?6:/place/.test(l.id)?9:12),l.maxzoom||24);
+    if(/country/i.test(l.id)&&l.type==='symbol')paint(l.id,'text-color','#a9a9ad');
+  }
+}
+function addSeabed(){
+  const layers=map.getStyle().layers,wi=layers.findIndex(l=>l.id==='water');
+  // our layers sit above the sea and land fills, under roads, buildings and labels
+  const before=layers.slice(wi+1).find(l=>l.type==='line'||l.type==='symbol'||l.type==='fill-extrusion')?.id;
+  const dem=v=>({type:'raster-dem',tiles:[`seabed://${v}/{z}/{x}/{y}`],tileSize:512,maxzoom:D.MAXZ,encoding:'terrarium'});
+  map.addSource('dem',dem('v'));
+  map.addSource('dem-hs',dem('hs'));
+  map.addSource('iso',{type:'raster',tiles:['nswover://iso/{z}/{x}/{y}'],tileSize:512,minzoom:11,maxzoom:17});
+  map.addSource('land',{type:'raster',tiles:['nswover://land/{z}/{x}/{y}'],tileSize:512,minzoom:11,maxzoom:17});
+  map.addSource('gaps',{type:'raster',tiles:['seabedgap://{z}/{x}/{y}'],tileSize:512,minzoom:9,maxzoom:D.MAXZ});
+  map.addLayer({id:'depth',type:'color-relief',source:'dem',paint:{'color-relief-color':colourExpr(),'color-relief-opacity':1}},before);
+  // holes in the survey: hatched over the depth colours, so they don't read as land
+  map.addLayer({id:'gaps',type:'raster',source:'gaps',minzoom:9,paint:{'raster-opacity':1,'raster-fade-duration':0}},before);
+  map.addLayer({id:'landforms',type:'raster',source:'land',minzoom:11,layout:{visibility:'none'},paint:{'raster-opacity':.72,'raster-resampling':'nearest'}},before);
+  map.addLayer({id:'relief',type:'hillshade',source:'dem-hs',paint:{'hillshade-exaggeration':.55,'hillshade-illumination-direction':315,
+    'hillshade-shadow-color':'rgba(22,38,64,.55)','hillshade-highlight-color':'rgba(255,255,255,.45)','hillshade-accent-color':'rgba(22,38,64,.18)'}},before);
+  map.addLayer({id:'isobaths',type:'raster',source:'iso',minzoom:11,paint:{'raster-opacity':['interpolate',['linear'],['zoom'],11,.45,14,.8]}},before);
+  // the coastline: OpenStreetMap's water edge, drawn crisply
+  map.addLayer({id:'coast',type:'line',source:'openmaptiles','source-layer':'water',paint:{'line-color':'#1c1c1e',
+    'line-opacity':['interpolate',['linear'],['zoom'],4,.25,10,.45,15,.6],'line-width':['interpolate',['linear'],['zoom'],4,.4,10,.7,16,1.2]}},before);
+  // surf cameras: what each one can see (estimated)
+  map.addSource('cams',{type:'geojson',data:{type:'FeatureCollection',features:CAMS.map(camCone)}});
+  map.addLayer({id:'cam-cone',type:'fill',source:'cams',minzoom:11.5,paint:{'fill-color':'#1c1c1e','fill-opacity':.07}},before);
+  map.addLayer({id:'cam-edge',type:'line',source:'cams',minzoom:11.5,paint:{'line-color':'#1c1c1e','line-opacity':.35,'line-width':1,'line-dasharray':[3,2]}},before);
+  // cross-section line
+  map.addSource('xs',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addLayer({id:'xs-line',type:'line',source:'xs',paint:{'line-color':'#1c1c1e','line-width':2,'line-dasharray':['case',['==',['get','k'],'draft'],['literal',[2,2]],['literal',[1,0]]]}});
+  applyLayers();
+}
+function applyLayers(){
+  if(!map?.getLayer('depth'))return;
+  const vis=(id,on)=>map.setLayoutProperty(id,'visibility',on?'visible':'none');
+  vis('depth',S.layers.depth);vis('gaps',S.layers.depth);vis('relief',S.layers.relief);vis('isobaths',S.layers.iso);vis('landforms',S.layers.land);
+  if(S.threeD){
+    if(!map.getSource('dem-t'))map.addSource('dem-t',{type:'raster-dem',tiles:['seabed://t/{z}/{x}/{y}'],tileSize:512,maxzoom:D.MAXZ,encoding:'terrarium'});
+    map.setTerrain({source:'dem-t',exaggeration:1});
+  }else if(map.getTerrain?.())map.setTerrain(null);
+}
+
+/* ---------------- place labels ---------------- */
+function buildPlaceMarkers(){
+  for(const p of [...COAST,...BREAKS]){
+    const brk=BREAKS.includes(p),el=document.createElement('div');el.className='tm'+(brk?' brk':'');
+    el.innerHTML=`<span class="dot"></span><span class="lb"><span>${esc(p.name)}</span><b></b></span>`;
+    el.title=brk?`${p.name}: ${p.note}`:p.name;
+    el.onclick=e=>{e.stopPropagation();flyTo(p.id)};
+    placeMk.set(p.id,{el,brk,mk:new ml.Marker({element:el,anchor:'left',offset:[-5,0]}).setLngLat([p.lon,p.lat]).addTo(map)});
+  }
+}
+// a fan from the camera: bearing ± fov/2, out to range metres
+function camCone(c){
+  const k=111320*Math.cos(c.lat*Math.PI/180),pts=[[c.lon,c.lat]];
+  for(let a=c.bearing-c.fov/2;a<=c.bearing+c.fov/2+1e-9;a+=c.fov/12){const r=a*Math.PI/180;pts.push([c.lon+c.range*Math.sin(r)/k,c.lat+c.range*Math.cos(r)/111320])}
+  pts.push([c.lon,c.lat]);return {type:'Feature',properties:{id:c.id},geometry:{type:'Polygon',coordinates:[pts]}};
+}
+const CAM_ICON='<svg width="9" height="9" viewBox="0 0 10 10" fill="#fff"><rect x="0.5" y="2.5" width="6.5" height="5" rx="1"/><path d="M7.3 4.4 9.5 3v4L7.3 5.6z"/></svg>';
+const camMk=[];
+// one badge per site: cameras within about 100 m of each other share it (both Mollymook cameras are at the surf club)
+function buildCamMarkers(){
+  const sites=[];
+  for(const c of CAMS){const s=sites.find(s=>Math.hypot((s.lat-c.lat)*111320,(s.lon-c.lon)*91000)<100);s?s.cams.push(c):sites.push({lat:c.lat,lon:c.lon,cams:[c]})}
+  for(const s of sites){const el=document.createElement('div');el.className='tm cam';const c0=s.cams[0];
+    el.innerHTML=`<span class="dot">${CAM_ICON}</span><a class="lb" href="${c0.url}" target="_blank" rel="noopener"><span>${esc(c0.by)} ${s.cams.length>1?'cams':'cam'}: ${s.cams.map(c=>esc(c.name)).join(' · ')}</span><small>open ↗</small></a>`;
+    el.title=s.cams.map(c=>`${c.by} camera "${c.name}" looks ${c.looks}.`).join('\n')+'\nPositions estimated from the pictures.';
+    el.onclick=e=>e.stopPropagation();
+    camMk.push({el,mk:new ml.Marker({element:el,anchor:'left',offset:[-7,0]}).setLngLat([s.lon,s.lat]).addTo(map)})}
+}
+function labelState(){
+  if(!map)return;
+  const z=map.getZoom(),taken=[];
+  for(const c of camMk){c.el.style.display=z>=11.5?'':'none';c.el.classList.toggle('open',z>=13)}
+  const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  const order=[S.place,...BREAKS.map(b=>b.id),...COAST.map(c=>c.id)].filter(Boolean);
+  for(const id of [...new Set(order)]){
+    const t=placeMk.get(id),p=byId(id);if(!t)continue;
+    // towns until about z10.5, then our breaks
+    const show=t.brk?z>=9.5:z<11;t.el.style.display=show?'':'none';
+    let open=false;
+    if(show){const pt=map.project([p.lon,p.lat]),box={x:pt.x-6,y:pt.y-11,w:20+7*p.name.length,h:22};
+      open=id===S.place||((t.brk?z>=11.5:z>=5)&&!taken.some(b=>hit(b,box)));if(open)taken.push(box)}
+    t.el.classList.toggle('open',open);t.el.classList.toggle('focus',id===S.place);
+  }
+}
+
+/* ---------------- camera ---------------- */
+function flyTo(id){
+  closeMenu();
+  if(!id){S.place=null;S.xs=null;setXs(null);clearAB();history.replaceState(null,'',location.pathname);map.flyTo({...nswView(),padding:PAD(),duration:2200,essential:true});render();return}
+  const p=byId(id);S.place=id;history.replaceState(null,'','#'+id);
+  const brk=BREAKS.includes(p);
+  const bearing=brk?p.facing:0;
+  map.flyTo({center:brk?offsetM(p,p.facing,250):[p.lon,p.lat],zoom:brk?14.6:11.4,pitch:S.threeD?58:0,bearing:S.threeD||brk?bearing:0,padding:PAD(),duration:2600,curve:1.5,essential:true});
+  // our breaks get a cross-section straight out to sea through the point: 300 m inland to 1.2 km out
+  if(brk)crossSection(offsetM(p,p.facing,-300),offsetM(p,p.facing,1200),p.name+', straight out to sea');
+  render();
+}
+function offsetM(p,bearing,m){const b=bearing*Math.PI/180,k=111320*Math.cos(p.lat*Math.PI/180);return [p.lon+Math.sin(b)*m/k,p.lat+Math.cos(b)*m/111320]}
+
+/* ---------------- reading the seabed ---------------- */
+function onHover(ll){
+  if(S.drawing===2&&S.drawA){setXs({a:S.drawA,b:[ll.lng,ll.lat],draft:true});return}
+  if(S.pin)return;
+  const s=D.sampleCached(ll.lng,ll.lat,Math.min(D.MAXZ,Math.ceil(map.getZoom())));
+  S.hover=s?{lon:ll.lng,lat:ll.lat,...s}:null;cardsLeft();
+}
+async function onClick(ll){
+  closeMenu();
+  const pt=[ll.lng,ll.lat];
+  if(S.drawing===1){S.drawA=pt;S.drawing=2;setAB([pt]);render();return}
+  if(S.drawing===2){S.drawing=0;const a=S.drawA;S.drawA=null;await crossSection(a,pt,'your line');return}
+  // pin a point: the tile value at once, then the exact value and seabed type from the servers
+  if(S.pin&&Math.hypot(map.project(pt).x-map.project(S.pin.ll).x,map.project(pt).y-map.project(S.pin.ll).y)<12){unpin();return}
+  const s=D.sampleCached(pt[0],pt[1],Math.min(D.MAXZ,Math.ceil(map.getZoom())));
+  S.pin={ll:pt,...(s||{}),exact:null,landform:null,loading:true};
+  if(!pinMk){const el=document.createElement('div');el.className='pin';pinMk=new ml.Marker({element:el})}
+  pinMk.setLngLat(pt).addTo(map);cardsLeft();
+  const pin=S.pin;
+  try{const r=await D.identify(pt[0],pt[1]);if(S.pin!==pin)return;Object.assign(pin,{exact:r.depth,exactOk:r.depthOk,landform:r.landform,landformOk:r.landformOk,loading:false})}
+  catch{pin.loading=false}
+  cardsLeft();
+}
+function unpin(){S.pin=null;pinMk?.remove();cardsLeft()}
+function setAB(pts){clearAB();pts.forEach((p,i)=>{const el=document.createElement('div');el.className='pin ab';el.textContent='AB'[i];abMk.push(new ml.Marker({element:el}).setLngLat(p).addTo(map))})}
+function clearAB(){abMk.forEach(m=>m.remove());abMk=[]}
+function setXs(x){
+  const src=map?.getSource('xs');if(!src)return;
+  src.setData({type:'FeatureCollection',features:x?[{type:'Feature',properties:{k:x.draft?'draft':'line'},geometry:{type:'LineString',coordinates:[x.a,x.b]}}]:[]});
+}
+async function crossSection(a,b,label){
+  S.xs={a,b,label,loading:true,data:null};setXs(S.xs);setAB([a,b]);render();
+  const xs=S.xs;
+  try{xs.data=await D.sampleLine(a,b,260)}catch(e){xs.error=e.message}
+  xs.loading=false;if(S.xs===xs)render();
+}
+// what the view holds: the deepest survey point, and whether the survey covers it
+function viewStats(){
+  if(!ready)return;
+  const c=map.getContainer(),pad=PAD(),W=c.clientWidth,H=c.clientHeight,z=Math.min(D.MAXZ,Math.ceil(map.getZoom()));
+  let n=0,sv=0,deep=0;
+  for(let j=0;j<18;j++)for(let i=0;i<24;i++){
+    const x=pad.left+(W-pad.left-pad.right)*(i+.5)/24,y=pad.top+(H-pad.top-pad.bottom)*(j+.5)/18;
+    let ll;try{ll=map.unproject([x,y])}catch{continue}
+    const s=D.sampleCached(ll.lng,ll.lat,z);if(!s||s.elev>=0)continue;n++;if(s.survey){sv++;deep=Math.min(deep,s.elev)}}
+  S.view={n,sv,deep,z:map.getZoom()};renderHead();
+}
+
+/* ---------------- overlay ---------------- */
+function render(){
+  if(!map)return;
+  const p=byId(S.place);
+  $('mvpills').innerHTML=
+    `<button class="pill" data-m="place" aria-haspopup="menu">${p?ICON.pin+' '+esc(p.name):ICON.globe+' All of NSW'}${ICON.car}</button>`+
+    `<div class="seg" role="group" aria-label="view">${['2D','3D'].map(k=>`<button data-v="${k}" class="${(k==='3D')===S.threeD?'on':''}" aria-pressed="${(k==='3D')===S.threeD}">${k}</button>`).join('')}</div>`;
+  $('mvbtns').innerHTML=`<button class="round" id="mvnsw" title="back to the whole coast" aria-label="back to the whole coast">${ICON.globe}</button>`;
+  $('mvpills').querySelector('[data-m]').onclick=e=>{e.stopPropagation();openMenu(e.currentTarget)};
+  $('mvpills').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>set3D(b.dataset.v==='3D'));
+  $('mvnsw').onclick=()=>flyTo(null);
+  $('mv').classList.toggle('drawing',!!S.drawing);
+  $('mv').classList.toggle('panel',S.panel);
+  $('mv').classList.toggle('xsopen',!!(S.xs||S.drawing));
+  renderHead();cardsLeft();cardsRight();
+  $('mvdock').innerHTML=[['nsw','globe','whole coast'],['places','list','places'],['xs','ruler','draw a cross-section'],['layers','layers','layers and sources']]
+    .map(([k,i,t])=>`<button data-d="${k}" title="${t}" aria-label="${t}" class="${(k==='xs'&&S.drawing)||(k==='layers'&&S.panel)||(k==='nsw'&&!S.place)?'on':''}">${ICON[i]}</button>`).join('');
+  $('mvdock').querySelectorAll('[data-d]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.d;
+    if(k==='nsw')flyTo(null);else if(k==='places')openMenu(b,true);else if(k==='xs')startDraw();else{S.panel=!S.panel;render()}});
+}
+function set3D(on){
+  S.threeD=on;applyLayers();
+  // tilt after any flight in progress, so the switch doesn't cut a flight short
+  const tilt=()=>{if(S.threeD!==on)return;if(on)map.easeTo({pitch:58,bearing:byId(S.place)?.facing??map.getBearing(),duration:1200});else map.easeTo({pitch:0,duration:900})};
+  if(map.isMoving())map.once('moveend',tilt);else tilt();
+  render();
+}
+function startDraw(){S.drawing=S.drawing?0:1;S.drawA=null;if(S.drawing){S.panel=false;clearAB();setXs(null);S.xs=null}render()}
+function renderHead(){
+  const p=byId(S.place),v=S.view;
+  if(narrow()&&(S.xs||S.drawing)){$('mvhead').innerHTML='';return}
+  let hl,hc;
+  if(S.drawing){hl='Draw a line';hc=S.drawing===1?'Click where the cross-section starts (on the beach, say)':'Now click where it ends, out to sea. Esc to cancel'}
+  else if(!p){hl='The NSW seabed';hc='2018 laser survey: a 5 m grid from the shoreline out to about 50 m deep, Tweed Heads to Eden'}
+  else{hl=esc(p.name)+(BREAKS.includes(p)?` <small>${esc(p.note)}</small>`:'');hc=''}
+  if(!S.drawing&&v&&v.z>=9){
+    hc+=(hc?' · ':'')+(v.sv?`survey depths in view down to ${Math.abs(v.deep).toFixed(0)} m`:v.n?'no survey in view: depths here are coarse':'');
+  }else if(!S.drawing&&p===undefined&&v&&v.z<9)hc+=' · zoom in to see the survey';
+  $('mvhead').innerHTML=`<div class="hl">${hl}</div><div class="hc">${hc}</div>`;
+}
+const fmtD=e=>e==null?'–':e>=0?'+'+e.toFixed(1):'−'+Math.abs(e).toFixed(1);
+function cardsLeft(){
+  const s=S.pin||S.hover;
+  let depth;
+  if(!s){
+    depth=`<div class="card depth"><div class="ch">Depth here<span>point at the sea</span></div>
+      <div class="big">–</div><div class="cap">${touch?'Tap the sea to pin a point.':'Move the pointer over the sea; click to pin a point.'}</div>
+      <div class="gauge" style="background:${gaugeCss()}"></div><div class="ticks">${[0,10,20,30,40,50].map(t=>`<span>${t}${t===50?' m':''}</span>`).join('')}</div></div>`;
+  }else{
+    const e=S.pin&&S.pin.exact!=null?S.pin.exact:s.elev,land=e!=null&&e>=0,gap=e==null;
+    const tag=S.pin&&S.pin.exact!=null?'<span class="tag">exact, from the survey</span>':gap?'<span class="tag grey">gap</span>':s.survey?'<span class="tag">2018 survey</span>':'<span class="tag grey">coarse model</span>';
+    const pos=e==null||land?null:Math.min(100,Math.abs(e)/GAUGE_MAX*100);
+    let foot=`${s.lat?.toFixed?.(5)??S.pin.ll[1].toFixed(5)}, ${(s.lon??S.pin.ll[0]).toFixed(5)}`;
+    if(S.pin){foot=(S.pin.loading?'Asking the survey for the exact value…':S.pin.landform?`Seabed type: <b style="color:#1c1c1e">${esc(S.pin.landform)}</b>`:S.pin.landformOk?'No seabed type mapped here':'Seabed type: no answer')+'<br>'+foot+(touch?' · tap the pin to clear':' · click the pin to clear')}
+    depth=`<div class="card depth"><div class="ch">${S.pin?'Pinned point':'Depth here'}${tag}</div>
+      <div class="big">${gap?'– <small>no depth here</small>':land?fmtD(e)+' <small>m above sea level</small>':fmtD(e)+' <small>m</small>'}</div>
+      <div class="cap">${gap?(S.pin?.loading?'Asking the survey…':'A gap in the survey, often in the surf zone, where white water and sand in the water block the laser.'):land?'land':'below mean sea level (AHD). At low tide the water is shallower than this.'}</div>
+      <div class="gauge" style="background:${gaugeCss()}">${pos==null?'':`<div class="mk" style="left:${pos}%"></div>`}</div>
+      <div class="ticks">${[0,10,20,30,40,50].map(t=>`<span>${t}${t===50?' m':''}</span>`).join('')}</div>
+      <div class="foot">${foot}</div></div>`;
+  }
+  $('mvleft').innerHTML=depth+cardXs();
+  $('mvleft').querySelector('[data-xs]')?.addEventListener('click',startDraw);
+  $('mvleft').querySelector('[data-xsclear]')?.addEventListener('click',()=>{S.xs=null;setXs(null);clearAB();render()});
+}
+function cardXs(){
+  const x=S.xs;
+  const btn=S.drawing?`<button class="btn ghost" data-xs>cancel</button>`:`<button class="btn" data-xs>${x?'new line':'draw a line'}</button>`;
+  let body;
+  if(S.drawing)body=`<div class="empty">${S.drawing===1?'Click the start of the line on the map.':'Click the end of the line.'} A line from the beach straight out to sea shows the bars, reef and drop-off a wave travels over.</div>`;
+  else if(!x)body=`<div class="empty">Draw a line across the seabed to see its shape, or pick one of our breaks from the places menu.</div>`;
+  else if(x.loading)body=`<div class="empty">Reading the seabed along the line…</div>`;
+  else if(x.error||!x.data)body=`<div class="empty">The survey didn't answer: ${esc(x.error||'')}</div>`;
+  else body=xsChart(x);
+  return `<div class="card xs opt"><div class="ch">Cross-section<span>A to B</span></div>${x&&!S.drawing?`<div class="cap" style="margin:-5px 0 4px">${esc(x.label)}</div>`:''}${body}
+    <div style="display:flex;gap:6px;margin-top:9px">${btn}${x&&!S.drawing?'<button class="btn ghost" data-xsclear>clear</button>':''}</div></div>`;
+}
+function xsChart(x){
+  const all=x.data.pts,pts=all.filter(p=>p.elev!=null);if(pts.length<2)return '<div class="empty">No heights along this line.</div>';
+  const W=272,H=132,L=26,T=8,B=20,len=x.data.len;
+  const sea=pts.filter(p=>p.elev<0),lo=Math.min(...pts.map(p=>p.elev),-1),hi=Math.max(...pts.map(p=>p.elev),1);
+  const top=Math.min(hi,Math.max(3,-lo*.35)),bot=lo*1.05;   // land is clipped so the seabed keeps the space
+  const X=d=>L+(W-L-4)*d/len,Y=e=>T+(H-T-B)*(top-Math.max(bot,Math.min(top,e)))/(top-bot);
+  // one path per unbroken stretch: gaps in the survey leave a break, not a made-up line
+  const runs=[];let cur=[];for(const p of all){if(p.elev==null){if(cur.length)runs.push(cur);cur=[]}else cur.push(p)}if(cur.length)runs.push(cur);
+  const line=runs.map(r=>r.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+','+Y(p.elev).toFixed(1)).join('')).join('');
+  const ground=runs.filter(r=>r.length>1).map(r=>r.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+','+Y(p.elev).toFixed(1)).join('')+`L${X(r[r.length-1].d).toFixed(1)},${H-B}L${X(r[0].d).toFixed(1)},${H-B}Z`).join('');
+  // survey, coarse and gap stretches along the bottom
+  let bands='';for(let i=1;i<all.length;i++){const p=all[i];bands+=`<rect x="${X(all[i-1].d).toFixed(1)}" y="${H-B+3}" width="${(X(p.d)-X(all[i-1].d)+.4).toFixed(1)}" height="3" fill="${p.elev==null?'#efb3a8':p.survey?'#3d9df0':'#d4d4d2'}"/>`}
+  const step=niceStep(-bot),yt=[];for(let v=0;v>=bot;v-=step)yt.push(v);
+  const dstep=niceStep(len,4),xt=[];for(let d=0;d<=len+1;d+=dstep)xt.push(d);
+  const deepest=sea.length?Math.min(...sea.map(p=>p.elev)):null;
+  // slope over the stretch from the shoreline to 10 m deep (1 in N)
+  const first0=pts.findIndex(p=>p.elev<0),i10=pts.findIndex((p,i)=>i>first0&&p.elev<=-10);
+  const slope=first0>=0&&i10>0?Math.round((pts[i10].d-pts[first0].d)/(-pts[i10].elev+pts[first0].elev)):null;
+  const wet=all.filter(p=>p.elev==null||p.elev<0),gaps=all.filter(p=>p.elev==null).length;
+  const surveyed=Math.round(100*wet.filter(p=>p.survey).length/Math.max(1,wet.length));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Seabed along the line, deepest ${deepest==null?'none':fmtD(deepest)+' m'}">
+    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6fb" stop-opacity=".9"/><stop offset="1" stop-color="#82bbe8" stop-opacity=".9"/></linearGradient></defs>
+    <rect x="${L}" y="${Y(0)}" width="${W-L-4}" height="${H-B-Y(0)}" fill="url(#wg)"/>
+    ${yt.map(v=>`<line x1="${L}" x2="${W-4}" y1="${Y(v)}" y2="${Y(v)}" stroke="#fff" stroke-opacity=".7"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end" font-size="9" fill="#a5a5a8">${v?Math.abs(v):0}</text>`).join('')}
+    <path d="${ground}" fill="#e9e2d0"/><path d="${line}" fill="none" stroke="#7a6a4e" stroke-width="1.3" stroke-linejoin="round"/>
+    <line x1="${L}" x2="${W-4}" y1="${Y(0)}" y2="${Y(0)}" stroke="#3d9df0" stroke-width="1"/>
+    ${bands}
+    ${xt.map((d,i)=>`<text x="${X(d)}" y="${H-3}" text-anchor="${i===0?'start':X(d)>W-30?'end':'middle'}" font-size="9" fill="#a5a5a8">${d>=1000?(d/1000).toFixed(d%1000?1:0)+' km':Math.round(d)+(d?'':' m')}</text>`).join('')}
+    <text x="${L+3}" y="${T+8}" font-size="9" fill="#8a8a8e">A</text><text x="${W-8}" y="${T+8}" font-size="9" fill="#8a8a8e" text-anchor="end">B</text>
+  </svg>
+  <div class="tiles"><div class="tile"><small>length</small><b>${len>=1000?(len/1000).toFixed(2)+' km':Math.round(len)+' m'}</b></div>
+    <div class="tile"><small>deepest</small><b>${deepest==null?'–':Math.abs(deepest).toFixed(1)+' m'}</b></div>
+    <div class="tile"><small>slope to 10 m</small><b>${slope?'1 in '+slope:'–'}</b></div></div>
+  <div class="foot"><span style="color:#3d9df0">■</span> 2018 survey (${surveyed}% of the sea part) · <span style="color:#c4c4c2">■</span> coarse grid${gaps?' · <span style="color:#e59a8c">■</span> gap, no depth':''}. Depths in m below mean sea level; land is cut off at the top.</div>`;
+}
+function niceStep(range,n=4){const r=range/n,p=10**Math.floor(Math.log10(r)),m=r/p;return (m<1.5?1:m<3?2:m<7?5:10)*p}
+function cardsRight(){
+  const L=S.layers,z=map?.getZoom()??0;
+  const row=(k,name,sub,dis)=>`<div class="tg"><div>${name}<small>${sub}</small></div><button class="sw" role="switch" aria-checked="${!!L[k]}" aria-label="${name}" data-l="${k}" ${dis?'disabled':''}></button></div>`;
+  const layers=`<div class="card"><div class="ch">Layers<span>${S.threeD?'3D: seabed ×4, land true':'2D'}</span></div>
+    ${row('depth','Depth colours','pale = shallow, blue = deep · hatched = no survey')}
+    ${row('relief','Relief shading','seabed shading ×3, so reefs and bars show')}
+    ${row('iso','Depth contours','every 5 m, from the survey · zoom in')}
+    ${row('land','Seabed type','reef, sand, scarps · zoom in')}
+    ${L.land?`<div class="lgd">${D.LF.map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`:''}</div>`;
+  const about=`<div class="card"><div class="ch">About this map</div><div class="kvs">
+    <div><span>Seabed</span><span>NSW Marine LiDAR, 2018 · 5 m grid · DCCEEW <a href="${D.NSW}" target="_blank" rel="noopener">map server</a></span></div>
+    <div><span>How it's read</span><span>The survey's server sends coloured pictures. This page turns each colour back into a depth. Checked against the server's exact values at 37 points: typically within 0.1 m, 9 in 10 within 0.25 m</span></div>
+    <div><span>Seabed type</span><span>NSW statewide seabed landforms · <a href="${D.LANDFORMS}" target="_blank" rel="noopener">map server</a></span></div>
+    <div><span>Land, deep sea</span><span>AWS Terrain Tiles: SRTM on land; past the survey, ETOPO1, a grid about 2 km across</span></div>
+    <div><span>Coastline</span><span>OpenStreetMap, via OpenFreeMap. It runs along the top of the beach; the survey stops at about 0 m, so the strip between is beach that neither measures</span></div>
+    <div><span>Cameras</span><span>Surfline's two Mollymook cameras, at the surf club: one looks north up the beach to Bannister Head, with North Mollymook in the distance, one out to sea, perhaps catching Lacey's Right at its edge. Positions and views are estimated from their pictures. Surfline lists none at Narrawallee or Collers</span></div>
+    <div><span>Heights</span><span>metres from AHD, close to mean sea level. Tide tables count from a lower zero (LAT); the gap at Ulladulla isn't confirmed yet</span></div>
+    <div><span>Limits</span><span>The survey is from 2018: sandbars have moved since, reefs haven't. Hatched sea means a gap in the survey: often the surf zone, where white water blocks the laser, and some holes further out</span></div>
+    </div></div>`;
+  $('mvright').innerHTML=layers+about;
+  $('mvright').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.layers[b.dataset.l]=!S.layers[b.dataset.l];applyLayers();cardsRight()});
+}
+/* places menu */
+function openMenu(btn,up){
+  const m=$('mvmenu'),r=btn.getBoundingClientRect(),o=$('mv').getBoundingClientRect();
+  m.innerHTML=`<div data-p="" class="${!S.place?'on':''}">All of NSW</div><div class="grp">Our breaks, Ulladulla</div>`+
+    BREAKS.map(p=>`<div data-p="${p.id}" class="${S.place===p.id?'on':''}">${esc(p.name)}<small>${esc(p.note)}</small></div>`).join('')+
+    `<div class="grp">Along the coast, north to south</div>`+COAST.map(p=>`<div data-p="${p.id}" class="${S.place===p.id?'on':''}">${esc(p.name)}</div>`).join('');
+  m.style.display='block';
+  m.style.left=Math.max(8,Math.min(r.left-o.left,o.width-m.offsetWidth-8))+'px';
+  if(up){m.style.top='';m.style.bottom=(o.bottom-r.top+8)+'px'}else{m.style.bottom='';m.style.top=(r.bottom-o.top+6)+'px'}
+  m.querySelectorAll('[data-p]').forEach(d=>d.onclick=e=>{e.stopPropagation();flyTo(d.dataset.p||null)});
+}
+function closeMenu(){$('mvmenu').style.display='none'}
+document.addEventListener('click',e=>{if(!$('mvmenu').contains(e.target))closeMenu()});
+/* status line: the survey server is slow at times */
+let msgT=0;
+function msg(t,err){const m=$('mvmsg');m.innerHTML=t;m.classList.toggle('err',!!err)}
+function netMsg(){
+  clearTimeout(msgT);
+  msgT=setTimeout(()=>{
+    const n=D.net.inflight+D.net.queued,f=D.net.failed.size;
+    if(f&&!n&&autoTries<2){autoTries++;setTimeout(retry,10000)}
+    if(f)msg(`${f} survey tile${f>1?'s':''} didn't load (the server is slow at times). <a id="retry">try again</a>`,true);
+    else if(n)msg(`Loading the survey… ${n} tile${n>1?'s':''} to go`);
+    else msg('');
+    $('retry')?.addEventListener('click',retry);
+  },250);
+}
+let tries=0,autoTries=0;
+function retry(){tries++;D.net.failed.clear();for(const [id,v] of [['dem','v'],['dem-hs','hs'],['dem-t','t']])map.getSource(id)?.setTiles([`seabed://${v}/{z}/{x}/{y}?r=${tries}`]);
+  for(const id of ['iso','land'])map.getSource(id)?.setTiles([`nswover://${id}/{z}/{x}/{y}?r=${tries}`]);
+  map.getSource('gaps')?.setTiles([`seabedgap://{z}/{x}/{y}?r=${tries}`]);netMsg()}
+
+start();
+</script>
+</body>
+</html>

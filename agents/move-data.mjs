@@ -13,14 +13,14 @@
 // Surf rules come from your move profile (prefs.rules) when set, otherwise the defaults below.
 //
 // How a "good day" is counted (the Lazy Surfer idea, applied to history instead of a forecast):
-//   for every daylight hour at a spot, the offshore wave height is scaled by how squarely the swell hits the beach
+//   for every daylight hour at a spot, the offshore swell height (without local wind waves) is scaled by how squarely the swell hits the beach
 //   (spot.facing; swell more than 90° off the beach's facing doesn't reach it) and how sheltered it is (spot.exposure); the hour is good for a level when that height, the wave
 //   period and the wind (strength, and direction relative to the beach) are inside the level's rules. A day is good
 //   when it has at least min_hours good hours in a row. Heights are model heights, not face heights: logged sessions
 //   (phase 4) will tune the ranges.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,8 +33,8 @@ const log = m => console.log(m);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export const DEFAULT_RULES = {
-  beginner:     { h_min: 0.4, h_max: 1.2, t_min: 5, wind_light: 12, wind_cross: 15, wind_offshore: 22, min_hours: 2 },
-  intermediate: { h_min: 0.8, h_max: 2.0, t_min: 7, wind_light: 12, wind_cross: 18, wind_offshore: 28, min_hours: 2 },
+  beginner:     { h_min: 0.4, h_max: 1.2, t_min: 7, wind_light: 12, wind_cross: 15, wind_offshore: 30, min_hours: 3 },
+  intermediate: { h_min: 0.8, h_max: 2.0, t_min: 8, wind_light: 12, wind_cross: 18, wind_offshore: 40, min_hours: 3 },
 };
 const LEVELS = ['beginner', 'intermediate'];
 const WIND_BANDS = [12, 25];                                // km/h: light below 12, moderate 12–25, strong 25+
@@ -64,8 +64,8 @@ async function rpc(fn, body) {
 
 /* ---------- towns ---------- */
 const slug = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const key = p => `${p.country}-${slug(p.town)}`;
-function withIds(p) {
+export const key = p => `${p.country}-${slug(p.town)}`;
+export function withIds(p) {
   return { ...p, spots: (p.spots || []).map(s => ({ ...s, id: s.id || slug(s.name), exposure: s.exposure ?? 1, checked: s.checked ?? false })) };
 }
 // research facts (rent, groceries, …): per key, keep whichever copy is dated later, seed or Supabase
@@ -135,6 +135,19 @@ async function fetchSpot(p, s) {
   }
   throw new Error(`no wave data near ${s.name}`);
 }
+// swell without the local wind waves, at the same sea point as the spot's waves. Where a strong offshore wind blows (Nicaragua,
+// January to April) its own small waves run out to sea and pull the combined direction round, hiding a perfectly good swell.
+// The model's swell height is its largest swell only, so all swell together = √(whole sea² − wind waves²); the direction is the largest one's.
+const SWELL = ['swell_wave_height', 'swell_wave_direction', 'swell_wave_period'], WINDSEA = ['wind_wave_height'];
+async function fetchSwell(p, s, vars = SWELL) {
+  const M = readCache(`spot-${key(p)}-${s.id}`);
+  if (!M) throw new Error('its waves are not cached yet');
+  const [lat, lon] = M.asked;
+  const j = await om(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
+    `&hourly=${vars.join(',')}&start_date=${START}&end_date=${END}&timezone=auto`);
+  if (!j.hourly[vars[0]].some(v => v != null)) throw new Error(`no swell data near ${s.name}`);
+  return { asked: M.asked, grid: [j.latitude, j.longitude], hourly: j.hourly };
+}
 async function fetchTown(p) {
   const j = await om(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=wind_speed_10m,wind_direction_10m,temperature_2m&daily=sunshine_duration,precipitation_sum,sunrise,sunset` +
@@ -142,12 +155,14 @@ async function fetchTown(p) {
   return { grid: [j.latitude, j.longitude], timezone: j.timezone, hourly: j.hourly, daily: j.daily };
 }
 
-async function fetchAll(places) {
+export async function fetchAll(places) {
   mkdirSync(CACHE, { recursive: true });
   let got = 0, have = 0;
   for (const p of places) {
     const jobs = [[`town-${key(p)}`, () => fetchTown(p), p.town + ' (wind, sun, rain)']]
-      .concat(p.spots.map(s => [`spot-${key(p)}-${s.id}`, () => fetchSpot(p, s), `${p.town} · ${s.name} (waves)`]));
+      .concat(p.spots.map(s => [`spot-${key(p)}-${s.id}`, () => fetchSpot(p, s), `${p.town} · ${s.name} (waves)`]))
+      .concat(p.spots.map(s => [`swell-${key(p)}-${s.id}`, () => fetchSwell(p, s), `${p.town} · ${s.name} (swell)`]))
+      .concat(p.spots.map(s => [`windsea-${key(p)}-${s.id}`, () => fetchSwell(p, s, WINDSEA), `${p.town} · ${s.name} (wind waves)`]));
     for (const [name, run, label] of jobs) {
       if (existsSync(cacheFile(name))) { have++; continue; }
       try { log(`fetching ${label}`); writeCache(name, await run()); got++; await sleep(1500); }
@@ -180,7 +195,7 @@ function windOK(speed, from, facing, r) {
   return speed <= r.wind_light || (rel >= 135 && speed <= r.wind_offshore) || (rel >= 90 && speed <= r.wind_cross);
 }
 
-function computeTown(p, rules) {
+export function computeTown(p, rules) {
   const W = readCache(`town-${key(p)}`);
   if (!W) return null;
   // daylight: whole hours between sunrise and sunset, local time
@@ -224,7 +239,11 @@ function computeTown(p, rules) {
   for (const s of p.spots) {
     const M = readCache(`spot-${key(p)}-${s.id}`);
     if (!M) continue;
-    const H = M.hourly, out = { grid: M.grid, step_deg: M.step_deg, size: [], onshore: [] };
+    const H = M.hourly, S = readCache(`swell-${key(p)}-${s.id}`)?.hourly;
+    const Q = readCache(`windsea-${key(p)}-${s.id}`)?.hourly, sea = new Map(H.time.map((t, i) => [t, H.wave_height[i]]));
+    const allSwell = (t, i) => sea.get(t) == null || Q?.wind_wave_height[i] == null ? null : Math.sqrt(Math.max(0, sea.get(t) ** 2 - Q.wind_wave_height[i] ** 2));
+    const swell = S && Q && new Map(S.time.map((t, i) => [t, [allSwell(t, i), S.swell_wave_direction[i], S.swell_wave_period[i]]]));
+    const out = { grid: M.grid, step_deg: M.step_deg, size: [], onshore: [], swell_only: !!(S && Q) };
     const run = { beginner: 0, intermediate: 0 }, good = { beginner: new Set(), intermediate: new Set() };
     const sizes = [...Array(12)].map(() => []), onshore = [...Array(12)].map(() => [0, 0]);
     let day = '';
@@ -235,7 +254,11 @@ function computeTown(p, rules) {
       if (sst != null && t >= SEA_FROM) seaByMonth[m].push(sst);
       const [lo, hi] = light.get(d) || [8, 17];
       if (hr < lo || hr > hi) return;
-      const h = H.wave_height[i], dir = H.wave_direction[i], per = H.wave_period[i], w = wind.get(t);
+      // height and direction from the swell alone (the combined sea where the swell isn't cached yet). Period: the longer of the two,
+      // because local chop shortens the combined one and the model's swell period reads lower for the same sea
+      const sw = swell?.get(t), alone = sw && sw[0] != null && sw[1] != null;
+      const h = alone ? sw[0] : H.wave_height[i], dir = alone ? sw[1] : H.wave_direction[i], w = wind.get(t);
+      const per = alone && sw[2] != null ? Math.max(sw[2], H.wave_period[i] ?? 0) : H.wave_period[i];
       if (h == null || dir == null || per == null || !w || w[0] == null) return;
       monthsWithData.add(ym(t));
       const eff = h * reach(dir, s.facing, s.exposure ?? 1, s.window || 90);
@@ -257,10 +280,13 @@ function computeTown(p, rules) {
       out[L] = perMonth(good[L], monthsWithData);
       for (const d of good[L]) townDays[L].add(d);
     }
+    out.anyone = perMonth(new Set([...good.beginner, ...good.intermediate]), monthsWithData);
     spots[s.id] = out;
   }
   const surf = { spots, years: climate.years, rules };
   for (const L of LEVELS) surf[L] = p.spots.some(s => (s.levels || []).includes(L) && spots[s.id]) ? perMonth(townDays[L], monthsWithData) : null;
+  // "someone can surf": days good for at least one level at any spot. Days good for both = beginner + intermediate − anyone.
+  surf.anyone = Object.keys(spots).length ? perMonth(new Set([...townDays.beginner, ...townDays.intermediate]), monthsWithData) : null;
   climate.sea = seaByMonth.map(a => r1(mean(a)));
   return { climate, surf };
 }
@@ -298,7 +324,7 @@ async function computeAll(places, rules) {
     out.push({ country: p.country, town: p.town, region: p.region, lat: p.lat, lon: p.lon, spots: p.spots, research: p.research || {}, ...c });
     const yr = L => c.surf[L] ? Math.round(c.surf[L].reduce((a, b) => a + (b || 0), 0)) : '–';
     const sea = c.climate.sea.filter(v => v != null);
-    log(`${p.town.padEnd(28)} beginner ${String(yr('beginner')).padStart(3)} d/yr · intermediate ${String(yr('intermediate')).padStart(3)} d/yr · sea ${sea.length ? Math.min(...sea) + '–' + Math.max(...sea) + ' °C' : '–'}`);
+    log(`${p.town.padEnd(28)} someone ${String(yr('anyone')).padStart(3)} d/yr · beginner ${String(yr('beginner')).padStart(3)} d/yr · intermediate ${String(yr('intermediate')).padStart(3)} d/yr · sea ${sea.length ? Math.min(...sea) + '–' + Math.max(...sea) + ' °C' : '–'}`);
   }
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'move-data.json'), JSON.stringify({ computed_at: new Date().toISOString(), places: out }, null, 1));
@@ -313,17 +339,19 @@ async function pushAll(computed) {
   }
 }
 
-/* ---------- main ---------- */
-const cmd = process.argv[2];
-if (!['fetch', 'compute', 'push', 'all'].includes(cmd)) die('usage: node agents/move-data.mjs fetch | compute | push | all');
-let { places, rules } = await loadPlaces();
-if (process.env.ONLY) places = places.filter(p => p.town.toLowerCase().includes(process.env.ONLY.toLowerCase()));   // ONLY=<part of a town name> node …
-log(`${places.length} towns, ${places.reduce((a, p) => a + p.spots.length, 0)} surf spots`);
-if (cmd === 'fetch' || cmd === 'all') { const done = await fetchAll(places); if (!done && cmd === 'all') log('computing with what is cached so far'); }
-if (cmd === 'compute' || cmd === 'push' || cmd === 'all') {
-  const computed = await computeAll(places, rules);
-  if (cmd !== 'compute') {
-    try { await pushAll(computed); }
-    catch (e) { log(`\nnot pushed: ${e.message}\nRun move-schema.sql in Supabase first, then: node agents/move-data.mjs push`); }
+/* ---------- main: only when run directly (agents/seasons-model.mjs imports the model above) ---------- */
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const cmd = process.argv[2];
+  if (!['fetch', 'compute', 'push', 'all'].includes(cmd)) die('usage: node agents/move-data.mjs fetch | compute | push | all');
+  let { places, rules } = await loadPlaces();
+  if (process.env.ONLY) places = places.filter(p => p.town.toLowerCase().includes(process.env.ONLY.toLowerCase()));   // ONLY=<part of a town name> node …
+  log(`${places.length} towns, ${places.reduce((a, p) => a + p.spots.length, 0)} surf spots`);
+  if (cmd === 'fetch' || cmd === 'all') { const done = await fetchAll(places); if (!done && cmd === 'all') log('computing with what is cached so far'); }
+  if (cmd === 'compute' || cmd === 'push' || cmd === 'all') {
+    const computed = await computeAll(places, rules);
+    if (cmd !== 'compute') {
+      try { await pushAll(computed); }
+      catch (e) { log(`\nnot pushed: ${e.message}\nRun move-schema.sql in Supabase first, then: node agents/move-data.mjs push`); }
+    }
   }
 }
