@@ -23,6 +23,8 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..');
 const read = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch (e) { if (d !== undefined) return d; throw new Error(`${f}: ${e.message}`) } };
 const CAT = read(join(root, 'seasons', 'catalogue', 'towns.json'));
 const CTY = read(join(root, 'seasons', 'catalogue', 'countries.json'));
+const OSM = read(join(here, 'out', 'seasons-life.json'), {});
+const POP = read(join(root, 'seasons', 'catalogue', 'populations.json'), { towns: {} }).towns;   // corrections, which win over towns.json
 const MODEL = read(join(here, 'out', 'seasons-model.json'), { towns: {} }).towns;
 const PASSPORT = 'AU';
 
@@ -33,6 +35,14 @@ const logScale = (v, lo, hi) => v > 0 ? clamp(100 * Math.log(v / lo) / Math.log(
 const r = x => x == null ? null : Math.round(x);
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+// Shops and places to eat within 3 km, counted from the saved OpenStreetMap layer, for towns agents/seasons-services.mjs hasn't reached.
+// Without them a big city would score as if it had nowhere to eat.
+function counts(p) {
+  const L = OSM[p.id]; if (!L) return {};
+  const in3 = q => { const x = (q[0] - p.lon) * Math.cos(p.lat * Math.PI / 180), y = q[1] - p.lat; return Math.hypot(x, y) * 111.195 < 3 };
+  const g = kind => (L.g || []).filter(q => q[3] === kind && in3(q)).length;
+  return { food_drink: (L.e || []).filter(in3).length, supermarkets: g('super'), markets: g('market'), pharmacies: (L.p || []).filter(in3).length };
+}
 function peakMonths(s) {                                  // "Jul–Sep" or "Dec–Mar" → month indexes
   const m = String(s || '').match(/([A-Z][a-z]{2})\s*[–-]\s*([A-Z][a-z]{2})/);
   if (!m) return [];
@@ -60,18 +70,19 @@ const fit = (P => { if (P.length < 8) return null; const mx = P.reduce((a, p) =>
   const b = P.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / P.reduce((a, p) => a + (p.x - mx) ** 2, 0); return { a: Math.exp(my - b * mx), b } })(FIT);
 const Q = med(FIT.map(f => f.q)), K = fit && (ri => fit.a * ri ** fit.b);
 for (const p of CAT.towns) {
+  const pop = +(POP[p.id] ?? p.life?.population?.value) || null;
   const cc = CTY.countries[p.country] || {}, n = cc.prices, m = MODEL[p.id] || {}, cl = m.climate || {}, rt = p.rent || {};
   if (!cl.tmax || !n) { missing.push(`${p.town} (${!n ? 'no price level for ' + p.country : 'no climate yet'})`); continue; }
   const mid = b => b ? toAUD((b[0] + b[1]) / 2, rt.currency) : null;
   const beds = Object.fromEntries(Object.entries(rt.beds || {}).map(([k, v]) => [k, { r23: r(mid(v.m2_3)), r46: r(mid(v.m4_6)) }]));
-  const lg = rt.long, life = p.life || {}, air = (life.airports || [])[0], tier = p.groceries?.tier ?? 1;
+  const lg = rt.long, life = p.life?.food_drink == null ? { ...p.life, ...counts(p) } : p.life, air = (life.airports || [])[0], tier = p.groceries?.tier ?? 1;
   let b3 = beds[3] || (lg ? { r23: r(toAUD(lg.amount, lg.currency) * 1.3), r46: r(toAUD(lg.amount, lg.currency) * 1.15) } : null), est = false;
   if (!b3 || b3.r23 == null) {
     if (!n.rent || !K) { missing.push(`${p.town} (no rent)`); continue; }
-    const big = (life.population?.value || 0) >= 1e6 ? 1.15 : 1;
+    const big = (pop || 0) >= 1e6 ? 1.15 : 1;
     b3 = { r23: r(K(n.rent) * big), r46: r(K(n.rent) * big * Q) }; est = true;
   }
-  const city = .5 * logScale(life.food_drink, 10, 400) + .3 * logScale(life.population?.value, 5000, 1e6) +
+  const city = .5 * logScale(life.food_drink, 10, 400) + .3 * logScale(pop, 5000, 1e6) +
     .2 * (air?.drive_min == null ? 30 : clamp((120 - air.drive_min) / 100 * 100));
   const spread = est ? [.7, 1.4] : (b => { if (!b) return [.84, 1.18]; const md = (b[0] + b[1]) / 2; return [Math.round(b[0] / md * 100) / 100, Math.round(b[1] / md * 100) / 100] })(rt.beds?.[3]?.m2_3);
   const zero = Array(12).fill(0);
@@ -87,7 +98,7 @@ for (const p of CAT.towns) {
             peak: peakMonths(rt.peak), money: p.money?.use || 'local', spread, ...(est ? { est: true } : {}) },
     stay: { days: cc.stay?.[PASSPORT]?.days ?? 90, t: cc.stay?.[PASSPORT]?.t || '', zone: cc.zone || null },
     life: { airport: air ? `${air.iata}${air.drive_min != null ? ` · ${air.drive_min} min` : ""}` : null, hospital_min: life.hospital?.drive_min ?? null,
-            school_min: life.intl_school?.drive_min ?? null, cafes: life.food_drink ?? null, population: life.population?.value ?? null,
+            school_min: life.intl_school?.drive_min ?? null, cafes: life.food_drink ?? null, population: pop,
             // the close-up: what daily life looks like within 3 km, and the drives that matter
             shops: { eat: life.food_drink ?? null, super: life.supermarkets ?? null, market: life.markets ?? null, pharm: life.pharmacies ?? null, schools: life.schools_10km ?? null },
             hospital: life.hospital ? { name: life.hospital.name, min: life.hospital.drive_min, km: r(life.hospital.km) } : null,
