@@ -160,32 +160,68 @@ function runs(m) {
   return out;
 }
 const runAt = (m, k) => runs(m).find(r => k >= r.from && k <= r.to);
-// runs of consecutive months in one country, or in one zone that shares a stay (CA-4, the US with Puerto Rico); Schengen is counted apart
-const stayUnit = t => t.stay.zone && t.stay.zone !== 'schengen' ? t.stay.zone : t.country;
-function stayRuns(m) {
-  const out = [];
-  for (let k = 0; k < m.length;) {
-    const t = m[k] && BY.get(m[k]);
-    if (!t || t.stay.zone === 'schengen') { k++; continue }
-    const u = stayUnit(t), g = { from: k, n: 0, days: Infinity, zone: t.stay.zone || null, towns: new Set() };
-    while (k < m.length && m[k] && BY.get(m[k]).stay.zone !== 'schengen' && stayUnit(BY.get(m[k])) === u) { const x = BY.get(m[k]); g.n++; g.days = Math.min(g.days, x.stay.days); g.towns.add(x.id); k++ }
-    out.push(g);
+/* ---------- visas ---------- */
+// Each country has a holiday stay, sometimes an extension to it, and perhaps a nomad or other medium-stay visa after that (D.visas).
+// A plan uses holiday stays wherever they fit and asks for the longer visa only where they don't. Neighbours can share one holiday
+// stay (CA-4, the US with Puerto Rico), and Schengen counts 90 days in any 180; months on a country's own longer visa leave both counts.
+const visaOf = c => D.visas[c] || { kind: 'none', why: 'no longer visa has been looked up' };
+const visaNoun = v => v.kind === 'nomad' ? 'nomad visa' : 'longer-stay visa';
+const toShow = (v, c) => v.need || (v.kind === 'nomad' ? `income from outside ${cname(c)}, no fixed minimum published` : 'enough to live on, no figure published');
+function visaPlan(m) {
+  const cr = [], at = new Array(m.length).fill(null), over = [];
+  m.forEach((id, k) => {
+    if (!id) return;
+    const t = BY.get(id), l = cr[cr.length - 1];
+    if (l && l.c === t.country && l.to === k - 1) { l.to = k; l.n++; l.days = Math.min(l.days, t.stay.days); l.towns.add(id) }
+    else cr.push({ c: t.country, zone: t.stay.zone || null, from: k, to: k, n: 1, days: t.stay.days, towns: new Set([id]), v: visaOf(t.country), long: false, ext: false });
+    at[k] = cr[cr.length - 1];
+  });
+  const open = r => !r.long && (r.v.kind === 'nomad' || r.v.kind === 'medium') && r.n <= r.v.max;
+  const longest = rs => rs.filter(open).reduce((a, b) => !a || b.n > a.n || (b.n === a.n && b.v.kind === 'nomad' && a.v.kind !== 'nomad') ? b : a, null);
+  for (let i = 0; i < cr.length;) {
+    if (cr[i].zone === 'schengen') { i++; continue }
+    const u = [cr[i++]];
+    while (i < cr.length && u[0].zone && cr[i].zone === u[0].zone && cr[i].from === u[u.length - 1].to + 1) u.push(cr[i++]);
+    for (;;) {
+      const rest = u.filter(r => !r.long), need = sum(rest.map(r => r.n)) * 30 - 2;
+      if (!rest.length || need <= Math.min(...rest.map(r => r.days))) break;
+      if (rest.length === 1 && need <= (rest[0].v.ext || 0)) { rest[0].ext = true; break }
+      const r = longest(rest);
+      if (r) { r.long = true; continue }
+      over.push({ k: rest[0].from, runs: rest }); break;
+    }
   }
-  return out;
+  const used = k => { let n = 0; for (let j = Math.max(0, k - 5); j <= k; j++) if (at[j]?.zone === 'schengen' && !at[j].long) n++; return n * 30 };
+  let flagged = false;
+  for (let k = 0; k < m.length; k++) {
+    while (used(k) > 90) {
+      const r = longest([...new Set(at.slice(Math.max(0, k - 5), k + 1))].filter(x => x?.zone === 'schengen'));
+      if (r) { r.long = true; continue }
+      if (!flagged) over.push({ k, schengen: true }); flagged = true; break;
+    }
+    if (used(k) <= 90) flagged = false;
+  }
+  return { runs: cr, at, over, long: cr.filter(r => r.long), ext: cr.filter(r => r.ext), sch: m.map((_, k) => used(k)) };
 }
-const schengenUsed = m => m.map((_, k) => { let n = 0; for (let j = Math.max(0, k - 5); j <= k; j++) if (m[j] && BY.get(m[j]).stay.zone === 'schengen') n++; return n * 30 });
-function issues(m) {
-  const out = [];
-  for (const g of stayRuns(m)) {
-    if (g.n * 30 <= g.days + 2) continue;
-    const t = BY.get(m[g.from]), one = g.towns.size === 1;
-    const where = g.zone === 'ca4' ? 'Guatemala, El Salvador and Nicaragua, which share one 90-day stay'
-      : g.zone === 'us' ? 'the US and Puerto Rico, which share one 90-day stay' : one ? t.town : cname(t.country);
-    out.push({ kind: 'over', k: g.from, id: m[g.from],
-      msg: g.zone ? `${g.n} months in a row in ${where}` : `${g.n} months ${one ? 'in' : 'in a row in'} ${where} is longer than the ${g.days}-day visitor stay${g.days < 90 ? ' (an extension can be bought)' : ''}` });
-  }
-  const sch = schengenUsed(m); let flagged = false;
-  sch.forEach((d, k) => { if (d > 90 && !flagged) { out.push({ kind: 'over', k, msg: `Over 90 Schengen days in 180 by ${mlabel(k)}: every Schengen country counts toward one total` }); flagged = true } else if (d <= 90) flagged = false });
+const placeOf = r => r.towns.size === 1 ? BY.get([...r.towns][0]).town : cname(r.c);
+// the visas of a plan in a few words
+function visaWords(vp) {
+  const L = [...new Map(vp.long.map(r => [r.c, r])).values()], x = vp.ext.length;
+  if (vp.runs.length && vp.runs.every(r => r.v.kind === 'free')) return 'none needed';
+  const hol = vp.runs.some(r => !r.long && r.v.kind !== 'free') ? `holiday stays${x ? `, ${WORDS[x] || x} extended` : ''}` : '';
+  const lng = !L.length ? '' : L.length > 2 ? `longer visas for ${L.length} countries` : L.length === 2 ? `longer visas for ${list(L.map(r => cname(r.c)))}` : `a ${visaNoun(L[0].v)} for ${cname(L[0].c)}`;
+  return [hol, lng].filter(Boolean).join(', plus ') || 'nothing to sort yet';
+}
+function issues(m, vp = visaPlan(m)) {
+  const out = vp.over.map(o => {
+    if (o.schengen) return { kind: 'over', k: o.k, msg: `Over 90 Schengen days in 180 by ${mlabel(o.k)}: every Schengen country counts toward one total, and no longer visa covers these stays` };
+    const r = o.runs[0], n = sum(o.runs.map(x => x.n)), z = r.zone;
+    if (o.runs.length > 1 || z === 'us') return { kind: 'over', k: o.k, msg: `${n} months in a row in ${z === 'us' ? 'the US and Puerto Rico' : 'Guatemala, El Salvador and Nicaragua'}, which share one 90-day holiday stay` };
+    const why = r.v.max ? `the ${r.v.name} covers ${r.v.max} months at most` : r.v.why;
+    return { kind: 'over', k: o.k, msg: `${n} months in ${placeOf(r)} is longer than the ${r.v.ext || r.days}-day holiday stay${why ? `: ${why}` : ''}` };
+  });
+  for (const r of vp.long) out.push({ kind: 'visa', k: r.from, msg: `${placeOf(r)}, ${r.n} month${r.n === 1 ? '' : 's'}: ${r.v.name}, ${r.v.len}. To show: ${toShow(r.v, r.c)}${r.v.check ? '. Sources differ, so check first' : ''}` });
+  for (const r of vp.ext) out.push({ kind: 'visa', k: r.from, msg: `${placeOf(r)}, ${r.n} months: ${r.v.how || 'a holiday stay with an extension, which you ask for once you’re there and isn’t guaranteed'}${r.v.check ? '. Sources differ, so check first' : ''}` });
   const per = {};
   m.forEach((id, k) => { if (!id) return; const c = BY.get(id).country, y = yearOf(k); per[c + y] = per[c + y] || { c, y, n: 0, k }; per[c + y].n++ });
   Object.values(per).forEach(p => { if (p.n * 30 >= 183) out.push({ kind: 'info', k: p.k, msg: `${p.n} months in ${cname(p.c)} in ${p.y}: 183 days in a year can make you tax resident there` }) });
@@ -204,8 +240,8 @@ function stats(m) {
   }
   let dist = 0, flights = 0, hrs = 0;
   for (let i = 1; i < R.length; i++) { const d = km(BY.get(R[i - 1].id), BY.get(R[i].id)); dist += d; flights += (80 + .09 * d) * HH[S.hh].pax; hrs += d / 750 + 1.5 }
-  const iss = issues(m);
-  return { R, per, n, total, avg: n ? total / n : 0, surf: act.surf, hike: act.hike, city: n ? act.city / n : 0, moves: Math.max(0, R.length - 1),
+  const vp = visaPlan(m), iss = issues(m, vp);
+  return { R, vp, per, n, total, avg: n ? total / n : 0, surf: act.surf, hike: act.hike, city: n ? act.city / n : 0, moves: Math.max(0, R.length - 1),
     dist, flights, hrs, issues: iss, problems: iss.filter(i => i.kind === 'over').length, over: per.filter(v => v != null && v > S.target).length, gaps: m.length - n };
 }
 
@@ -217,16 +253,17 @@ function generate(kind, avoid = null, pen = 0) {
   const pick = L => {
     let best = null, bs = -Infinity;
     for (const t of TOWNS) {
-      if (t.id === prev || t.stay.days < L * 30 - 2) continue;
+      if (t.id === prev) continue;
       const tm = m.slice(); for (let j = 0; j < L; j++) tm[k + j] = t.id;
-      if (schengenUsed(tm).some(d => d > 90)) continue;
       if (t.stay.zone === 'ca4' && prev && BY.get(prev).stay.zone === 'ca4') continue;
-      if (stayRuns(tm.slice(0, k + L)).some(g => g.n * 30 > g.days + 2)) continue;
+      const vp = visaPlan(tm);                            // a longer visa is only worth it for a long stay, in a plan that wants them
+      if (vp.over.length || vp.long.some(r => !K.long || r.n < 4)) continue;
       let act = 0, cost = 0; const cms = [];
       for (let j = 0; j < L; j++) { const cm = cal(k + j); cms.push(cm); act += actScore(t, cm); cost += mcost(t, cm, L) }
       act /= L; cost /= L;
       let s = K.score({ t, act, cost, cms, hop: prev ? km(BY.get(prev), t) / 1000 : 0, over: Math.max(0, cost - S.target) / S.target, fresh: !regions.has(regionOf(t)) });
       if (used.has(t.id)) s -= 12;
+      if (vp.at[k].long) s -= 10; else if (vp.at[k].ext) s -= 4;
       if (avoid?.has(t.id)) s -= pen;
       if (s > bs) { bs = s; best = t }
     }
@@ -357,7 +394,7 @@ function render() {
     `<button data-view="${k}" class="${S.view === k ? 'on' : ''}">${t}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (!S.plans) buildPlans(); if (PL) leavePlace(); S.view = b.dataset.view; S.gm = null; hush(); save(); render(); scrollTo(0, 0); trackUrl() });
   ({ setup: renderSetup, plan: renderPlan })[S.view]();
-  $('#foot').innerHTML = `Design mock with partly real data, ${TOWNS.length} towns. Surf: good days a month for beginners and intermediates, counted from 2022–25 wave and wind history at each break. Weather: Open-Meteo. Hiking: weather only, trails not counted yet. City: a stand-in index from places to eat, town size and airport time. Costs: estimates for a furnished let, ${HH[S.hh].label.toLowerCase()}. Visitor stays are for ${passWords()}; other passports aren’t covered yet. Land outline: Natural Earth. Close-ups: OpenFreeMap and OpenStreetMap (places to eat, shops, holiday lets, neighbourhoods, trails, airports), terrain from Mapzen on AWS open data. Rental prices by area and their quality are placeholders.`;
+  $('#foot').innerHTML = `Design mock with partly real data, ${TOWNS.length} towns. Surf: good days a month for beginners and intermediates, counted from 2022–25 wave and wind history at each break. Weather: Open-Meteo. Hiking: weather only, trails not counted yet. City: a stand-in index from places to eat, town size and airport time. Costs: estimates for a furnished let, ${HH[S.hh].label.toLowerCase()}. Holiday stays and longer visas are for ${passWords()}, read in December 2026; rules change, so check the official page before you book. Land outline: Natural Earth. Close-ups: OpenFreeMap and OpenStreetMap (places to eat, shops, holiday lets, neighbourhoods, trails, airports), terrain from Mapzen on AWS open data. Rental prices by area and their quality are placeholders.`;
 }
 
 /* ---------- setup: four choices beside a globe that answers as you move them ---------- */
@@ -368,7 +405,7 @@ function renderSetup() {
     <div class="lhs"><div class="eyebrow">Long stays, planned around the seasons</div>
       <h1 class="display xl">Live somewhere<br><em>for a season.</em></h1>
       <p class="lede" style="max-width:350px">Two months to two years in places with good surf, dry trails or a real city close by, at a cost you choose. Four choices, and we lay out three ways to spend the time.</p>
-      <p class="muted" style="max-width:350px;font-size:11.5px;margin-top:12px">Visa limits are worked out for ${passWords()}, the only one covered so far.</p></div>
+      <p class="muted" style="max-width:350px;font-size:11.5px;margin-top:12px">Holiday stays depend on your passport; these are for ${passWords()}. Nomad visas also ask for income or savings.</p></div>
     <div class="fitbig"><div class="n num" id="fitn"></div><div class="t" id="fitt"></div></div>
     <div class="glass setp">
       <div class="sb"><div class="sh"><b>Who's going</b><span>sets bedrooms and everyday costs</span></div>
@@ -464,7 +501,7 @@ function plansTable() {
   const cols = [['A month', 'lo', s => s.avg, v => kmoney(v), null, 'Cost a month, on average'],
     ...A.map(a => [ACT[a].short, 'hi', s => a === 'city' ? s.city : s[a], v => String(Math.round(v)), COL[a], a === 'city' ? 'City life, of 100' : `Good ${ACT[a].short.toLowerCase()} days in all`]),
     ['Moves', 'lo', s => s.moves, v => String(v), null, 'Flights between stays'],
-    ['Visas', 'lo', s => s.problems, v => v ? `<span class="bad" style="display:flex;align-items:center;gap:3px">${ICON.warn.replace(/14/g, '11')}${v}</span>` : ICON.ok.replace(/14/g, '11'), null, 'Visa problems to fix']];
+    ['Visas', 'lo', s => s.problems * 100 + s.vp.long.length, v => v >= 100 ? `<span class="bad" style="display:flex;align-items:center;gap:3px">${ICON.warn.replace(/14/g, '11')}${Math.floor(v / 100)}</span>` : v ? String(v) : ICON.ok.replace(/14/g, '11'), null, 'Longer visas to apply for. A tick: holiday stays are enough. A warning: a stay no visa covers']];
   const win = cols.map(([lbl, dir, get]) => {
     const vals = P.map(x => get(x.s)), best = dir === 'lo' ? Math.min(...vals) : Math.max(...vals);
     const near = v => Math.abs(v - best) <= Math.max(Math.abs(best) * .02, lbl === 'Moves' || lbl === 'Visas' ? 0 : 1);
@@ -494,6 +531,23 @@ function bindTrail(R) {
   o.querySelectorAll('[data-whole]').forEach(b => b.onclick = () => PL ? wholePlan() : S.gm != null && (stopPlay(), S.gm = null, camBump++, renderPlan()));
   o.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => { const r = R[+b.dataset.stop]; if (!PL || PL.id !== r.id || PL.k !== r.from) enterPlace(r.id, r.from) });
 }
+// what a stay needs, for the itinerary: the holiday stay, or the longer visa and what to show for it
+const stayText = t => cap(t.stay.t || t.stay.days + ' days');
+function visaRows(t, r) {
+  const v = r.v, kv = (a, b) => `<div class="kv"><span>${a}</span><span>${esc(b)}</span></div>`;
+  if (v.kind === 'free') return kv('Visa', 'none needed');
+  if (r.long) return kv('Visa', `${v.name}, ${v.len}`) + kv('To show', toShow(v, t.country) + (v.check ? ' (sources differ)' : ''));
+  return kv(r.ext ? 'Holiday stay, extended' : 'Holiday stay', t.stay.t || t.stay.days + ' days');
+}
+// the same for the town page: both steps, with the one your stay uses marked
+function visaPanel(t, r) {
+  const v = visaOf(t.country), on = r && (r.long ? 'l' : 'h');
+  const step = (k, name, text) => `<div class="vs2 ${on === k ? 'on' : ''}"><b>${name}</b><span>${text}</span></div>`;
+  return `<div class="ds"><div class="dh"><span>Visas</span>${r ? `<small class="muted" style="margin-left:auto">${v.kind === 'free' ? 'none needed' : r.long ? `yours: ${visaNoun(v)}` : r.ext ? 'yours: holiday stay, extended' : 'yours: holiday stay'}</small>` : ''}</div>
+    ${v.kind === 'free' ? `<div>${esc(stayText(t))}.</div>` : step('h', 'Holiday', `${esc(stayText(t))}.`) + step('l', 'Longer', v.max
+      ? `${esc(cap(v.name))}: ${esc(v.len)}. To show: ${esc(toShow(v, t.country))}.${v.check ? ' Sources differ, so check first.' : ''}` : `${esc(cap(v.why))}.`)}
+    ${v.src ? `<a class="vsrc" href="${esc(v.src)}" target="_blank" rel="noopener">Source for longer stays</a>` : ''}</div>`;
+}
 function planStage(p, st) {
   const A = acts(), m = p.months, N = m.length, lens = S.lens, gm = S.gm, R = st.R;
   const cur = gm != null ? runAt(m, gm) : null;
@@ -506,7 +560,7 @@ function planStage(p, st) {
   const mx = Math.max(S.target, st.avg) * 1.18, over = st.avg > S.target;
   const problems = st.issues.filter(i => i.kind === 'over'), notes = st.issues.filter(i => i.kind === 'info');
   const flag = problems.length ? `<div class="flag bad">${ICON.warn}${problems.length} visa ${problems.length === 1 ? 'problem' : 'problems'} to fix, listed below</div>`
-    : `<div class="flag">${ICON.ok}Visas: all clear on ${passWords()}${notes.length ? ` · ${notes.length} tax ${notes.length === 1 ? 'note' : 'notes'} below` : ''}</div>`;
+    : `<div class="flag">${ICON.ok}<span>Visas: ${visaWords(st.vp)}</span>${notes.length ? ` · ${notes.length} tax ${notes.length === 1 ? 'note' : 'notes'} below` : ''}</div>`;
 
   // itinerary: one row per stay; the dots are the lens measure for that stay
   const rows = R.map((r, i) => {
@@ -516,7 +570,7 @@ function planStage(p, st) {
     const lv = lens === 'cost' ? `${money(c)} a month` : lens === 'city' ? `city life ${t.city} of 100` : `${Math.round(mean(ks.map(k => val(lens, t, cal(k)))))} ${ACT[lens].unit} a month`;
     let x = `<button class="it ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-open="${r.from}" aria-label="Open ${esc(t.town)}">
       <span class="ix">${String(i + 1).padStart(2, '0')}</span>
-      <span class="iw"><b>${esc(t.town)}</b><small>${cname(t.country)} · ${monRange(r)}</small></span>
+      <span class="iw"><b>${esc(t.town)}</b><small>${cname(t.country)} · ${monRange(r)}${st.vp.at[r.from].long ? ` · ${visaNoun(st.vp.at[r.from].v)}` : ''}</small></span>
       <span class="dotbar" data-tip="${esc(t.town)}: ${lv}">${Array.from({ length: 10 }, (_, j) => `<i style="${j < lit ? `background:${COL[lens]}` : ''}"></i>`).join('')}</span>
       <span class="ic num">${bad ? ICON.warn.replace(/14/g, '11') + ' ' : ''}${kmoney(c)}</span><span class="go">${CHEV}</span></button>`;
     if (on) {
@@ -526,7 +580,7 @@ function planStage(p, st) {
         ${A.filter(a => a !== 'city').map(a => `<div class="kv"><span>${ACT[a].label}</span><span>${Math.round(mean(ks.map(k => val(a, t, cal(k)))))} good days a month</span></div>`).join('')}
         ${A.includes('city') ? `<div class="kv"><span>City life</span><span>${t.city} of 100</span></div>` : ''}
         <div class="kv"><span>Cost</span><span>${money(c)} a month${ks.some(k => t.cost.peak.includes(cal(k))) ? ' · high season' : ''}</span></div>
-        <div class="kv"><span>Visitor stay</span><span>${esc(t.stay.t || t.stay.days + ' days')}</span></div>
+        ${visaRows(t, st.vp.at[r.from])}
         ${t.life.airport ? `<div class="kv"><span>Airport</span><span>${esc(t.life.airport)}</span></div>` : ''}
         ${S.hh === 'young' ? `<div class="kv"><span>Hospital</span><span>${t.life.hospital_min ?? '–'} min</span></div>` : ''}
         ${S.hh === 'older' ? `<div class="kv"><span>International school</span><span>${t.life.school_min ?? '–'} min</span></div>` : ''}
@@ -606,15 +660,16 @@ function stayPut(m, R, lens) {
   const mine = sum(ks.map(k => lensVal(lens, BY.get(m[k]), k, runAt(m, k).len)));
   const alt = towns.map(t => ({ t, v: sum(ks.map(k => C ? mcost(t, cal(k), 12) : lensVal(lens, t, k))) }));
   const best = alt.reduce((a, b) => (C ? b.v < a.v : b.v > a.v) ? b : a);
-  return { d: Math.round(mine - best.v), t: best.t, visa: best.t.stay.days < ks.length * 30 - 2 };   // visa: a visitor stay there is shorter than the plan
+  const vp = visaPlan(ks.map(() => best.t.id));          // staying put all that time may need more than a holiday stay
+  return { d: Math.round(mine - best.v), t: best.t, visa: vp.over.length ? 'none' : vp.long.length ? visaNoun(vp.long[0].v) : '' };
 }
 function stayPutLine(m, R, lens) {
   const x = stayPut(m, R, lens); if (!x) return '';
   const town = esc(x.t.town), C = lens === 'cost';
-  const tip = `Your plan against spending the same months in ${town}, the ${C ? 'cheapest' : 'best for ' + ACT[lens].short.toLowerCase()} of your towns, on a long let${C ? '. Fares between towns not included' : ''}.${x.visa ? ` A visitor stay in ${cname(x.t.country)} is ${esc(x.t.stay.t || x.t.stay.days + ' days')}, so staying put would need a longer visa.` : ''}`;
+  const tip = `Your plan against spending the same months in ${town}, the ${C ? 'cheapest' : 'best for ' + ACT[lens].short.toLowerCase()} of your towns, on a long let${C ? '. Fares between towns not included' : ''}.${x.visa ? ` Holiday stay in ${cname(x.t.country)}: ${esc(x.t.stay.t || x.t.stay.days + ' days')}. ${x.visa === 'none' ? 'No longer visa we know of covers the whole time' : `Staying put would take the ${esc(visaOf(x.t.country).name)}`}.` : ''}`;
   const txt = C ? (x.d > 0 ? `<b>${money(x.d)} more</b> than staying put in ${town}, before fares` : `<b>${money(-x.d)} less</b> than staying put in ${town}`)
     : x.d > 0 ? `<b>+${x.d}</b> on staying put in ${town}` : x.d < 0 ? `<b>${-x.d} fewer</b> than staying put in ${town}` : `the same as staying put in ${town}`;
-  return `<div class="ss vs" data-tip="${tip}">${txt}${x.visa ? ', <span class="vv">if a visa let you</span>' : ''}</div>`;
+  return `<div class="ss vs" data-tip="${tip}">${txt}${x.visa ? `, <span class="vv">${x.visa === 'none' ? 'if a visa let you' : `on a ${x.visa}`}</span>` : ''}</div>`;
 }
 function bindDock(m) {
   const o = $('#ov'), N = m.length;
@@ -666,13 +721,13 @@ function planScene(st) {
 }
 
 function planBody(p, st) {
-  const m = p.months, N = m.length, sch = schengenUsed(m), A = acts(), lens = S.lens, R = st.R;
+  const m = p.months, N = m.length, sch = st.vp.sch, A = acts(), lens = S.lens, R = st.R;
   const cols = `188px repeat(${N}, minmax(18px, 52px))`, at = (c, r) => `grid-column:${c};grid-row:${r}`;
   const mine = paint?.ids || [...new Set(R.map(r => r.id))];        // the plan's towns in the order you reach them (held still while you paint)
   const row = (t, gr, own) => {                                      // one town: its name, then a cell per month of the plan
     const over = typical(t) > S.target, gs = gr ? `;grid-row:${gr}` : '';
     const nums = R.map((r, i) => r.id === t.id ? i + 1 : 0).filter(Boolean);
-    let x = `<div class="lab ${over && !own ? 'over' : ''} ${own ? 'own' : ''}" style="grid-column:1${gs}" data-row="${t.id}" data-look="${t.id}" data-tip="<b>${esc(t.town)}</b> <span class='tm'>${esc(t.region)}, ${cname(t.country)}</span><br>typical month ${money(typical(t))}${over ? ' · over target' : ''}<br>${esc(t.stay.t || t.stay.days + ' days')}<br><span class='tm'>click to look closer</span>">${own ? nums.map(n => `<span class="ln">${n}</span>`).join('') : ''}<span class="lt">${esc(t.town)}</span> <small>${t.country}</small>${t.stay.zone === 'schengen' ? '<span class="badge">Schengen</span>' : ''}<span class="lk">${ICON.arrow.replace(/16/g, '12')}</span></div>`;
+    let x = `<div class="lab ${over && !own ? 'over' : ''} ${own ? 'own' : ''}" style="grid-column:1${gs}" data-row="${t.id}" data-look="${t.id}" data-tip="<b>${esc(t.town)}</b> <span class='tm'>${esc(t.region)}, ${cname(t.country)}</span><br>typical month ${money(typical(t))}${over ? ' · over target' : ''}<br>Holiday stay: ${esc(t.stay.t || t.stay.days + ' days')}${visaOf(t.country).max ? `<br>Longer: ${esc(visaOf(t.country).name)}` : ''}<br><span class='tm'>click to look closer</span>">${own ? nums.map(n => `<span class="ln">${n}</span>`).join('') : ''}<span class="lt">${esc(t.town)}</span> <small>${t.country}</small>${t.stay.zone === 'schengen' ? '<span class="badge">Schengen</span>' : ''}<span class="lk">${ICON.arrow.replace(/16/g, '12')}</span></div>`;
     x += m.map((id, k) => {
       const cm = cal(k), r = id === t.id ? runAt(m, k) : null, L = r ? r.len : 3, v = lensVal(lens, t, k, L);
       const pos = r ? (r.len === 1 ? '' : k === r.from ? 'l' : k === r.to ? 'r' : 'm') : '';
@@ -686,7 +741,7 @@ function planBody(p, st) {
   let h = `<section class="sect"><div class="shd"><div><div class="eyebrow">${p.own ? `Plan D · ${OWN.name}` : `Shape ${nameOf(S.active)} · ${titleOf(p)}`}</div><h2 style="margin-top:10px">Your stays, then every other town</h2>
       <p class="lede" style="max-width:680px">Paint months onto a town to move a stay; click a month in a stay to clear it.${p.own ? '' : ' Your changes go into Plan D, so this option stays as it is.'} Brighter means a better month for ${lens === 'cost' ? 'your budget' : ACT[lens].short.toLowerCase()}. Click a town's name to look at it closely.</p></div>
       ${p.own ? `<button class="btn" id="regen">Start again from ${esc(p.from)}</button>` : `<button class="btn" id="fork">Customise this plan</button>`}</div>`;
-  if (st.issues.length) h += `<div class="issues">${st.issues.map(i => `<div class="issue ${i.kind === 'info' ? 'info' : ''}">${i.kind === 'info' ? ICON.info : ICON.warn}<span>${esc(i.msg)}</span></div>`).join('')}</div>`;
+  if (st.issues.length) h += `<div class="issues">${st.issues.map(i => `<div class="issue ${i.kind !== 'over' ? 'info' : ''}">${i.kind !== 'over' ? ICON.info : ICON.warn}<span>${esc(i.msg)}</span></div>`).join('')}</div>`;
   h += `<div class="card"><div class="gtools"><div class="seg">${[...A, 'cost'].map(a => `<button data-lens="${a}" class="${lens === a ? 'on' : ''}"><span class="sw" style="background:${COL[a]}"></span>${lensName(a)}</button>`).join('')}</div>
     <div class="legend">${lens === 'cost' ? 'dearer' : 'fewer'}<span class="rmp">${RAMP[lens].slice(1).map(c => `<i style="background:${c}"></i>`).join('')}</span>${lens === 'cost' ? 'cheaper' : lens === 'city' ? 'more city life' : 'more good days'}
       <span style="margin-left:14px;display:flex;align-items:center;gap:5px"><i style="width:4px;height:4px;border-radius:2px;background:rgba(var(--fg),.5);display:inline-block"></i>high season rent</span>
@@ -710,7 +765,7 @@ function planBody(p, st) {
   h += `<div class="tline" style="grid-column:2/span ${N};grid-row:${gr};margin-bottom:${S.target / cmax * 58}px"></div>`;
   if (sch.some(Boolean)) {
     gr++;
-    h += `<div class="lab" style="${at(1, gr)};align-self:end;flex-direction:column;align-items:flex-start;gap:0"><span>Schengen days</span><small>in the last 180 · dotted line: 90</small></div>`;
+    h += `<div class="lab" style="${at(1, gr)};align-self:end;flex-direction:column;align-items:flex-start;gap:0"><span>Schengen days</span><small>on holiday stays, in the last 180</small></div>`;
     h += m.map((_, k) => `<div class="bars" style="height:34px;grid-column:${k + 2};grid-row:${gr}">${sch[k] ? `<i class="${sch[k] > 90 ? 'over' : ''}" style="height:${Math.min(180, sch[k]) / 180 * 34}px" data-tip="${mlabel(k)}<br>${sch[k]} Schengen days in the last 180"></i>` : ''}</div>`).join('');
     h += `<div class="tline" style="grid-column:2/span ${N};grid-row:${gr};margin-bottom:17px;border-top-style:dotted"></div>`;
   }
@@ -929,6 +984,7 @@ function placeStage(p, st) {
         <div>${Math.max(0, 30 - Math.round(cl.rain_days?.[cm] ?? 0))} dry days, ${tmax}° afternoons${tmax >= 29 ? ': set out early' : tmax <= 14 ? ': bring a warm layer' : ''}. <span class="muted">Weather only; trails come later.</span></div></div>` : ''}
       ${A.includes('city') ? `<div class="ds"><div class="dh"><span class="sw" style="background:${COL.city}"></span>City<span class="dv num">${t.city}<small> of 100</small></span></div>
         <div>${n1(t.life.shops?.eat, 'place', 'places')} to eat and drink within 3 km${t.life.air ? `; ${mins(t.life.air.min)} to the airport` : ''}.</div></div>` : ''}
+      ${visaPanel(t, r ? st.vp.at[r.from] : null)}
       <div class="yr"><div class="dh" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-bottom:6px"><span>The year here</span><span>click a month</span></div>${yearSvg(t, cm, inStay)}</div>
     </div>`;
   $('#ov').innerHTML = `<div class="scrim"></div>

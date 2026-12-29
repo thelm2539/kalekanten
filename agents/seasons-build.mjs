@@ -14,7 +14,8 @@
 //            Towns without researched rents get an estimate (cost.est) from Numbeo's country rent index, fitted on a log scale to
 //            the towns that have been researched (cheap countries' furnished lets cost more than the index suggests, dear ones' less),
 //            15% more in cities of a million or more.
-//   stay     visitor stays for one passport (PASSPORT below), the only one researched so far
+//   stay     holiday stays for one passport (PASSPORT below), the only one researched so far
+//   visas    by country: the nomad or other medium-stay visa open to that passport after the holiday stay
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,7 @@ const OSM = read(join(here, 'out', 'seasons-life.json'), {});
 const POP = read(join(root, 'seasons', 'catalogue', 'populations.json'), { towns: {} }).towns;   // corrections, which win over towns.json
 const MODEL = read(join(here, 'out', 'seasons-model.json'), { towns: {} }).towns;
 const PASSPORT = 'AU';
+const VISAS = read(join(root, 'seasons', 'catalogue', 'visas.json'));   // what comes after the holiday stay in each country, for the same passport
 
 const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -235,7 +237,7 @@ const regions = CTY.regions.map(rg => [rg, used.filter(c => CTY.countries[c].reg
 const stray = used.filter(c => !regions.some(([, cs]) => cs.includes(c)));
 if (stray.length) regions.push(['Elsewhere', stray]);
 towns.sort((a, b) => a.lon - b.lon);
-const out = { built: new Date().toISOString(), fx: { USD: FX.USD }, passport: PASSPORT, regions, towns,
+const out = { built: new Date().toISOString(), fx: { USD: FX.USD }, passport: PASSPORT, visas: { read: VISAS.read, ...Object.fromEntries(used.map(c => [c, VISAS.countries[c]])) }, regions, towns,
   notes: 'Design mock. Surf is modelled from wave and wind history; hiking is weather only; city is a stand-in index; rents are for furnished lets, scaled per household, and estimated from the country’s rent level where listings haven’t been read.' };
 writeFileSync(join(root, 'seasons', 'data.json'), JSON.stringify(out));
 console.log(`seasons-build: ${towns.length} towns in ${used.length} countries, ${towns.filter(t => t.cost.est).length} with estimated rents (A$${Math.round(fit?.a)} × rent index^${fit?.b.toFixed(2)}) → seasons/data.json (A$1 = US$${FX.USD})`);
