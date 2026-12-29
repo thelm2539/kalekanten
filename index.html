@@ -56,7 +56,7 @@ const paperOf = p => p.row+','+(p.col>1 ? p.col-1 : p.col+1);
 const ROWS = 11, COLS = 7, PITCH = 104, TOP = 175, FRAMES = 8;
 
 /* ---------- nav ---------- */
-const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html'],['motor development','motor.html'],['move','move.html'],['surf','surf/seabed-map/'],['seasons','seasons/']];
+const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html'],['move','move.html'],['surf','surf/seabed-map/'],['seasons','seasons/']];
 document.getElementById('nav').innerHTML = NAV.map(([t,h]) =>
   `<a href="${h}" class="${h==='index.html'?'current':''}">${t}</a>`).join('<span style="margin-right:4px"> · </span>');
 // keep it on one line like the reference

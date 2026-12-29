@@ -1,0 +1,5 @@
+# GitHub Pages: kept in the repo, but not published to kalekanten.fyi
+exclude:
+  - motor.html
+  - motor-sim/
+  - sim/
