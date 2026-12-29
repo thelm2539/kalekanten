@@ -24,6 +24,9 @@ a:hover{text-decoration:underline}
 .cell.built{cursor:pointer}
 .cell img{transition:filter .25s}
 .cell.storm img{filter:sepia(.6) saturate(1.5) hue-rotate(172deg) brightness(.62) contrast(1.25)}
+/* a page with its own paper colour wears it all the time, and deepens on hover instead of turning blue */
+.cell.ochre img{filter:sepia(1) saturate(2.7) hue-rotate(-6deg) brightness(.98)}
+.cell.ochre.storm img{filter:sepia(1) saturate(3.4) hue-rotate(-12deg) brightness(.74) contrast(1.15)}
 </style>
 </head>
 <body>
@@ -47,12 +50,13 @@ const PROJECTS = [
   {row:4,col:4,title:'Motor Development',date:'coming soon'},   // placeholder: no href, so no link and its sheet stays grey
   {row:5,col:6,title:'Where to Move',date:'21.12.2026 · private',href:'move.html'},
   {row:6,col:3,title:'Surf Model',date:'26.12.2026',href:'surf/seabed-map/'},
+  {row:7,col:5,title:'Seasons',date:'29.12.2026',href:'seasons/',paper:'ochre'},   // paper: its own colour, a class in the styles above
 ];
 const paperOf = p => p.row+','+(p.col>1 ? p.col-1 : p.col+1);
 const ROWS = 11, COLS = 7, PITCH = 104, TOP = 175, FRAMES = 8;
 
 /* ---------- nav ---------- */
-const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html'],['motor development','motor.html'],['move','move.html'],['surf','surf/seabed-map/']];
+const NAV = [['projects','index.html'],['weather calendar','calendar.html'],['journal','journal.html'],['jobs','jobs.html'],['motor development','motor.html'],['move','move.html'],['surf','surf/seabed-map/'],['seasons','seasons/']];
 document.getElementById('nav').innerHTML = NAV.map(([t,h]) =>
   `<a href="${h}" class="${h==='index.html'?'current':''}">${t}</a>`).join('<span style="margin-right:4px"> · </span>');
 // keep it on one line like the reference
@@ -118,7 +122,7 @@ for(let r=1;r<=ROWS;r++){
     }else{
       const b=builtAt.get(r+','+c);
       if(b){
-        cell.classList.add('built');cell.title=b.title;sheetOf.set(b.title,cell);
+        cell.classList.add('built');if(b.paper)cell.classList.add(b.paper);cell.title=b.title;sheetOf.set(b.title,cell);
         cell.addEventListener('mouseenter',()=>cell.classList.add('storm'));
         cell.addEventListener('mouseleave',()=>cell.classList.remove('storm'));
         cell.addEventListener('click',()=>location.href=b.href);
