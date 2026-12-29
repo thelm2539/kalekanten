@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seasons · design mock</title>
+<title>Seasons</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Besley:ital,wght@0,400..700;1,400..700&family=Archivo:ital,wdth,wght@0,62..125,300..700;1,62..125,300..700&display=swap" rel="stylesheet">
 <style>
@@ -67,7 +67,6 @@ h2{font:400 30px/1.1 var(--display);letter-spacing:-.01em;margin:0}
 .plans button{border:1px solid transparent;background:none;border-radius:var(--r);padding:5px 11px;font-size:12px;color:var(--ink3);white-space:nowrap}
 .plans button:hover{color:var(--ink)}
 .plans button.on{border-color:var(--line);color:var(--ink)}
-.mock{font-size:10.5px;color:var(--ink4);border:1px dashed var(--ink4);border-radius:var(--r);padding:3px 9px;margin-left:6px;white-space:nowrap}
 
 /* the stage: a full-bleed globe with the story laid over it */
 .stage{position:relative;height:100vh;min-height:680px;max-height:1000px;overflow:hidden;background:var(--stage)}
@@ -249,11 +248,11 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--mark);o
 .ss.vs .vv{color:var(--ink3)}
 
 /* below the stage */
-main{max-width:1360px;margin:0 auto;padding:10px 48px 80px}
+main{max-width:1560px;margin:0 auto;padding:10px 48px 80px}
 .sect{margin-top:34px}
 .sect .shd{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:4px;outline:1px solid var(--line2);outline-offset:-6px;padding:22px 24px}
-.issues{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.issues{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:6px;margin-bottom:14px}
 .issue{display:flex;gap:10px;align-items:center;padding:9px 14px;border-radius:var(--r);font-size:12.5px;background:var(--brick-bg);color:var(--brick-ink)}
 .issue.info{background:rgba(var(--fg),.05);color:var(--ink2)}
 .issue svg{flex:none}
@@ -261,7 +260,14 @@ main{max-width:1360px;margin:0 auto;padding:10px 48px 80px}
 .legend{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink3)}
 .legend .rmp{display:flex;gap:2px}
 .legend .rmp i{display:block;width:14px;height:10px;border-radius:2px}
-.g{display:grid;grid-template-columns:var(--cols);column-gap:3px;row-gap:3px;align-items:center;justify-content:start}
+.g{display:grid;grid-template-columns:var(--cols);column-gap:3px;row-gap:3px;align-items:center}
+.g .xc{font-size:11.5px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:6px}
+.g .xc.xv{text-align:left;padding-left:22px}
+.g .xc small{color:var(--ink4);font-size:10.5px;margin-left:6px}.g .xc.xr small{margin-left:0}
+.g .xc.xh{font-size:10.5px;color:var(--ink3);font-stretch:80%}.g .xc.xh .sw{margin-right:4px}
+.g .xc.xs{color:var(--ink);font-weight:500;font-size:12.5px}
+.g .xc.dim{opacity:.55}.g .xc .bad{color:var(--brick-ink)}
+.g .xc.xr{cursor:pointer;color:var(--ink3);margin-top:6px}
 .g .lab{font-size:12px;padding-right:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px;height:100%;color:var(--ink2)}
 .g .lab small{color:var(--ink4);font-size:10.5px}
 .g .lab.over{color:var(--ink4)}
@@ -422,7 +428,7 @@ html.day .maplibregl-ctrl-attrib-button{--inv:0}
 .live h2 em{font-style:italic;color:var(--mark)}
 .live .card{padding:20px 24px 22px}
 .live .ch{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px;font-size:11px}
-.lgrid{display:grid;grid-template-columns:200px repeat(var(--n),minmax(0,340px));column-gap:28px}
+.lgrid{display:grid;grid-template-columns:200px repeat(var(--n),minmax(0,1fr));column-gap:28px}
 .lgrid>div{padding:11px 0;border-top:1px solid var(--line2);min-width:0;font-size:12.5px;color:var(--ink2)}
 .lgrid>div small{display:block;font-size:11px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lgrid .rh{color:var(--ink);font-size:12.5px;display:flex;gap:9px;align-items:flex-start}
@@ -430,7 +436,9 @@ html.day .maplibregl-ctrl-attrib-button{--inv:0}
 .lgrid .rh .ri{flex:none;width:17px;display:flex;justify-content:center;padding-top:1px;color:var(--ink3)}
 .lgrid .ah{display:flex;gap:10px;align-items:center;border-top:0;padding-top:0}
 .lgrid .ah b{font:400 21px/1.1 var(--display);color:var(--ink);display:block}
-.lgrid>div:nth-child(-n+4){border-top:0}
+.lgrid>.rh:first-child,.lgrid>.ah,.lgrid>.ah+.rh,.lgrid>.ah~.rent{border-top:0}
+.lcards{display:grid;gap:20px}
+@media (min-width:1100px){.lcards.duo{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.lcards.d2{grid-template-columns:minmax(0,7fr) minmax(0,6fr)}.duo .far{grid-template-columns:1fr;gap:14px;justify-items:center}.duo .flist{width:100%}}
 .lgrid .pr{font:400 26px/1 var(--display);color:var(--ink2);font-weight:400}
 .lgrid .win .pr{color:var(--ink)}
 .lgrid .rbar{display:block;position:relative;height:3px;margin-top:9px;background:rgba(var(--fg),.1);max-width:150px}
@@ -455,7 +463,7 @@ html.day .maplibregl-ctrl-attrib-button{--inv:0}
 .fr small{display:block;font-size:11px;color:var(--ink3)}
 .fnote{font-size:11px;color:var(--ink3);max-width:900px;line-height:1.55;margin:18px 0 0}
 .tr .seg{margin-right:6px}
-footer{max-width:1360px;margin:0 auto;padding:0 48px 48px;color:var(--ink4);font-size:11.5px;line-height:1.6}
+footer{max-width:1560px;margin:0 auto;padding:0 48px 48px;color:var(--ink4);font-size:11.5px;line-height:1.6}
 .empty{max-width:560px;margin:0 auto;text-align:center;color:var(--ink2);padding-top:40vh}
 .empty.wait{opacity:0;animation:waitin .4s .5s forwards}@keyframes waitin{to{opacity:.8}}
 .empty code{background:var(--fill);padding:2px 6px;border-radius:5px}
@@ -491,13 +499,13 @@ body{--el:0ms}
 <header class="top" id="top">
   <a class="brand" href="../index.html">Seasons</a>
   <div class="nav" id="nav"></div>
-  <div class="tr"><div class="plans" id="plans"></div><div class="seg" id="theme" aria-label="Look"></div><span class="mock">design mock</span></div>
+  <div class="tr"><div class="plans" id="plans"></div><div class="seg" id="theme" aria-label="Look"></div></div>
 </header>
 <section class="stage" id="stage"><canvas id="gl"></canvas><div id="map"></div><div id="pins"></div><div id="ov"></div></section>
 <main id="main"></main>
 <footer id="foot"></footer>
 <div id="tip"></div>
 <div id="say" role="status"></div>
-<script type="module" src="app.js?v=49"></script>
+<script type="module" src="app.js?v=50"></script>
 </body>
 </html>

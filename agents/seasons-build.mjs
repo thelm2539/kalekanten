@@ -238,7 +238,7 @@ const stray = used.filter(c => !regions.some(([, cs]) => cs.includes(c)));
 if (stray.length) regions.push(['Elsewhere', stray]);
 towns.sort((a, b) => a.lon - b.lon);
 const out = { built: new Date().toISOString(), fx: { USD: FX.USD }, passport: PASSPORT, visas: { read: VISAS.read, ...Object.fromEntries(used.map(c => [c, VISAS.countries[c]])) }, regions, towns,
-  notes: 'Design mock. Surf is modelled from wave and wind history; hiking is weather only; city is a stand-in index; rents are for furnished lets, scaled per household, and estimated from the country’s rent level where listings haven’t been read.' };
+  notes: 'Surf is modelled from wave and wind history; hiking is weather only; city is a stand-in index; rents are for furnished lets, scaled per household, and estimated from the country’s rent level where listings haven’t been read.' };
 // what only a town's close-up needs (map dots, wind, shops, trails) goes in a file per town, so the page can open on a small data.json
 const CLOSE = ['poi', 'wind', 'groc', 'outdoors'], dir = join(root, 'seasons', 'towns');
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });

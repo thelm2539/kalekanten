@@ -1,4 +1,4 @@
-// Seasons — design mock (phase 0). Plan 2–24 months of living in places, around the seasons.
+// Seasons. Plan 2–24 months of living in places, around the seasons.
 // Data: data.json beside this page, built by `node agents/seasons-build.mjs` from the public town catalogue (seasons/catalogue/).
 // Each view is a stage: a night globe with the story laid over it (headline, the few numbers that matter, the route),
 // and the working detail below it. Colour rules: a colour belongs to a measure (sea = surf, sage = hiking, clay = city,
@@ -221,7 +221,7 @@ function issues(m, vp = visaPlan(m)) {
     return { kind: 'over', k: o.k, msg: `${n} months in ${placeOf(r)} is longer than the ${r.v.ext || r.days}-day holiday stay${why ? `: ${why}` : ''}` };
   });
   for (const r of vp.long) out.push({ kind: 'visa', k: r.from, msg: `${placeOf(r)}, ${r.n} month${r.n === 1 ? '' : 's'}: ${r.v.name}, ${r.v.len}. To show: ${toShow(r.v, r.c)}${r.v.check ? '. Sources differ, so check first' : ''}` });
-  for (const r of vp.ext) out.push({ kind: 'visa', k: r.from, msg: `${placeOf(r)}, ${r.n} months: ${r.v.how || 'a holiday stay with an extension, which you ask for once you’re there and isn’t guaranteed'}${r.v.check ? '. Sources differ, so check first' : ''}` });
+  for (const r of vp.ext) out.push({ kind: 'visa', k: r.from, msg: `${placeOf(r)}, ${r.n} months: ${r.v.how || 'a holiday stay with an extension, which you ask for once you’re there and isn’t guaranteed'}${r.v.check && r.v.kind === 'none' ? '. Sources differ, so check first' : ''}` });
   const per = {};
   m.forEach((id, k) => { if (!id) return; const c = BY.get(id).country, y = yearOf(k); per[c + y] = per[c + y] || { c, y, n: 0, k }; per[c + y].n++ });
   Object.values(per).forEach(p => { if (p.n * 30 >= 183) out.push({ kind: 'info', k: p.k, msg: `${p.n} months in ${cname(p.c)} in ${p.y}: 183 days in a year can make you tax resident there` }) });
@@ -394,7 +394,7 @@ function render() {
     `<button data-view="${k}" class="${S.view === k ? 'on' : ''}">${t}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (!S.plans) buildPlans(); if (PL) leavePlace(); S.view = b.dataset.view; S.gm = null; hush(); save(); render(); scrollTo(0, 0); trackUrl() });
   ({ setup: renderSetup, plan: renderPlan })[S.view]();
-  $('#foot').innerHTML = `Design mock with partly real data, ${TOWNS.length} towns. Surf: good days a month for beginners and intermediates, counted from 2022–25 wave and wind history at each break. Weather: Open-Meteo. Hiking: weather only, trails not counted yet. City: a stand-in index from places to eat, town size and airport time. Costs: estimates for a furnished let, ${HH[S.hh].label.toLowerCase()}. Holiday stays and longer visas are for ${passWords()}, read in December 2026; rules change, so check the official page before you book. Land outline: Natural Earth. Close-ups: OpenFreeMap and OpenStreetMap (places to eat, shops, holiday lets, neighbourhoods, trails, airports), terrain from Mapzen on AWS open data. Rental prices by area and their quality are placeholders.`;
+  $('#foot').innerHTML = `${TOWNS.length} towns, with partly real data. Surf: good days a month for beginners and intermediates, counted from 2022–25 wave and wind history at each break. Weather: Open-Meteo. Hiking: weather only, trails not counted yet. City: a stand-in index from places to eat, town size and airport time. Costs: estimates for a furnished let, ${HH[S.hh].label.toLowerCase()}. Holiday stays and longer visas are for ${passWords()}, read in December 2026; rules change, so check the official page before you book. Land outline: Natural Earth. Close-ups: OpenFreeMap and OpenStreetMap (places to eat, shops, holiday lets, neighbourhoods, trails, airports), terrain from Mapzen on AWS open data. Rental prices by area and their quality are placeholders.`;
 }
 
 /* ---------- setup: four choices beside a globe that answers as you move them ---------- */
@@ -722,7 +722,12 @@ function planScene(st) {
 
 function planBody(p, st) {
   const m = p.months, N = m.length, sch = st.vp.sch, A = acts(), lens = S.lens, R = st.R;
-  const cols = `188px repeat(${N}, minmax(18px, 52px))`, at = (c, r) => `grid-column:${c};grid-row:${r}`;
+  // after the months, figures that compare the towns: good days a year, a typical month's cost, and how long you can stay
+  const wide = innerWidth >= 1180, X = A.length + 1 + (wide ? 1 : 0), xc = i => N + 2 + i;
+  const stayShort = t => { const v = visaOf(t.country), d = t.stay.days; return v.kind === 'free' ? 'no limit' : `${d >= 365 ? '1 year' : d + ' days'}${v.max ? `<small>${v.kind === 'nomad' ? 'nomad' : 'longer'} visa after</small>` : v.ext ? '<small>can be extended</small>' : ''}` };
+  const extra = (vals, gr, cls = '', attr = '') => vals.slice(0, X).map((v, i) => `<div class="xc ${i ? '' : 'x0'} ${i === X - 1 && wide ? 'xv' : ''} ${cls}" ${attr} ${gr ? `style="grid-column:${xc(i)};grid-row:${gr}"` : ''}>${v}</div>`).join('');
+  const heads = gr => extra([...A.map(a => `<span data-tip="${a === 'city' ? 'City life, of 100' : `Good ${ACT[a].short.toLowerCase()} days in a year`}"><span class="sw" style="background:${COL[a]}"></span>${ACT[a].short}</span>`), '<span data-tip="A typical month, on a 4–6 month let">A month</span>', 'Holiday stay'], gr, 'xh');
+  const cols = `188px repeat(${N}, minmax(${N > 18 ? 14 : 18}px, 1fr)) repeat(${A.length}, 58px) 66px${wide ? ' 150px' : ''}`, at = (c, r) => `grid-column:${c};grid-row:${r}`;
   const mine = paint?.ids || [...new Set(R.map(r => r.id))];        // the plan's towns in the order you reach them (held still while you paint)
   const row = (t, gr, own) => {                                      // one town: its name, then a cell per month of the plan
     const over = typical(t) > S.target, gs = gr ? `;grid-row:${gr}` : '';
@@ -736,7 +741,7 @@ function planBody(p, st) {
       const num = own && r ? `<span class="cv" style="color:${goodness(lens, v) > .55 ? 'var(--on)' : 'var(--ink)'}">${lens === 'cost' ? (v * rate() / 1000).toFixed(1) + 'k' : Math.round(v)}</span>` : '';
       return `<div class="cell ${r ? 'in ' + pos : ''} ${over && !r && !own ? 'dim' : ''} ${t.cost.peak.includes(cm) ? 'pk' : ''}" data-t="${t.id}" data-k="${k}" style="background:${shade(lens, v)}${gr ? `;grid-column:${k + 2};grid-row:${gr}` : ''}" data-tip="${tipTxt}">${num}</div>`;
     }).join('');
-    return x;
+    return x + extra([...A.map(a => Math.round(annual(a, t))), `<span class="${over ? 'bad' : ''}">${kmoney(typical(t))}</span>`, stayShort(t)], gr, over && !own ? 'dim' : '');
   };
   let h = `<section class="sect"><div class="shd"><div><div class="eyebrow">${p.own ? `Plan D · ${OWN.name}` : `Shape ${nameOf(S.active)} · ${titleOf(p)}`}</div><h2 style="margin-top:10px">Your stays, then every other town</h2>
       <p class="lede" style="max-width:680px">Paint months onto a town to move a stay; click a month in a stay to clear it.${p.own ? '' : ' Your changes go into Plan D, so this option stays as it is.'} Brighter means a better month for ${lens === 'cost' ? 'your budget' : ACT[lens].short.toLowerCase()}. Click a town's name to look at it closely.</p></div>
@@ -749,12 +754,13 @@ function planBody(p, st) {
   h += `<div class="g" style="--cols:${cols}" id="gridp">`;
   h += m.map((_, k) => `<div class="yh" style="${at(k + 2, 1)}">${k === 0 || cal(k) === 0 ? yearOf(k) : ''}</div>`).join('');
   h += m.map((_, k) => `<div class="mh" style="${at(k + 2, 2)};${k === S.gm ? 'color:var(--ink);font-weight:600' : ''}">${ML[cal(k)]}</div>`).join('');
+  h += heads(2) + extra([...A.map(a => a === 'city' ? Math.round(st.city) : st[a]), kmoney(st.avg), st.problems ? `<span class="bad">${st.problems} to fix</span>` : st.vp.long.length ? `${WORDS[st.vp.long.length]} longer visa${st.vp.long.length > 1 ? 's' : ''}` : 'all covered'], 3, 'xs');
   h += `<div class="lab" style="${at(1, 3)};color:var(--ink)">Your stays</div>`;
   let k = 0;
   while (k < N) {
     const r = R.find(x => x.from === k);
     if (r) { const t = BY.get(r.id), bad = st.issues.some(i => i.kind === 'over' && i.k >= r.from && i.k <= r.to), c = mean(st.per.slice(r.from, r.to + 1));
-      h += `<div class="stay ${bad ? 'bad' : ''}" style="grid-column:${k + 2}/span ${r.len};grid-row:3" data-tip="<b>${esc(t.town)}</b> <span class='tm'>${cname(t.country)}</span><br>${mlabel(r.from)} – ${mlabel(r.to)}<br>about ${money(c)} a month"><b>${esc(t.town)}</b><small>${r.len > 1 ? r.len + ' mo · ' : ''}${kmoney(c)}</small></div>`;
+      h += `<div class="stay ${bad ? 'bad' : ''}" style="grid-column:${k + 2}/span ${r.len};grid-row:3" data-tip="<b>${esc(t.town)}</b> <span class='tm'>${cname(t.country)}</span><br>${mlabel(r.from)} – ${mlabel(r.to)}<br>about ${money(c)} a month"><b>${esc(t.town)}</b><small>${N > 18 ? `${r.len} mo` : `${r.len > 1 ? r.len + ' mo · ' : ''}${kmoney(c)}`}</small></div>`;
       k += r.len } else { let e = k; while (e < N && !m[e]) e++; h += `<div class="gap" style="grid-column:${k + 2}/span ${e - k};grid-row:3">open</div>`; k = e }
   }
   let gr = 4;
@@ -770,7 +776,7 @@ function planBody(p, st) {
     h += `<div class="tline" style="grid-column:2/span ${N};grid-row:${gr};margin-bottom:17px;border-top-style:dotted"></div>`;
   }
   h += `</div><div class="sep" style="margin:22px 0 0"></div><div class="g" style="--cols:${cols}" id="grid">`;
-  h += `<div class="rg" style="grid-column:1;padding-top:12px;color:var(--ink2)">Every other town</div>` + m.map((_, k) => `<div class="mh" style="align-self:end">${ML[cal(k)]}</div>`).join('');
+  h += `<div class="rg" style="grid-column:1;padding-top:12px;color:var(--ink2)">Every other town</div>` + m.map((_, k) => `<div class="mh" style="align-self:end">${ML[cal(k)]}</div>`).join('') + heads(0);
   // each region folds to one row, shaded by its best town that month; regions holding a stay of the plan start open
   const fold = S.rgOpen ||= {};
   for (const [rg, cs] of REGIONS) {
@@ -789,6 +795,8 @@ function planBody(p, st) {
       const v = best.v, t = best.t, words = lens === 'cost' ? `${money(v)} a month` : lens === 'city' ? `city life ${Math.round(v)} of 100` : `${Math.round(v)} ${ACT[lens].unit}`;
       return `<div class="cell rgs" data-rg="${esc(rg)}" style="background:${shade(lens, v)}" data-tip="<b>${esc(rg)} · ${mlabel(k)}</b><br>Best: ${esc(t.town)}, ${words}<br><span class='tm'>click to see every town</span>"></div>`;
     }).join('');
+    // folded, a region shows the best its towns reach, and where costs start
+    h += extra([...A.map(a => Math.round(Math.max(...ts.map(t => annual(a, t))))), `<span data-tip="From ${esc(ts.reduce((a, b) => typical(b) < typical(a) ? b : a).town)}">${kmoney(Math.min(...ts.map(typical)))}</span>`, '<small>best days, lowest cost</small>'], 0, 'xr', `data-rg="${esc(rg)}"`);
   }
   h += `</div></div></section>`;
   if (!S.scLens || !A.includes(S.scLens)) S.scLens = A[0];
@@ -1146,12 +1154,13 @@ function farChart(t) {
 function placeBody(p) {
   const { t, L, cm } = stayCtx(p), R = rents(t, L, cm);
   const c = t.centre, eat = (t.poi || []).filter(q => q[2] === 'e').length;
+  const na = R.areas.length, pair = na && na < 3 ? ` duo d${na}` : '';   // one or two areas leave room, so the wider area sits beside them
   $('#main').innerHTML = `<section class="sect live">
     <div class="shd"><div><div class="eyebrow">Living in ${esc(t.town)}</div><h2 style="margin-top:10px">Where you’d rent, what’s a walk away, <em>and how far the rest is</em></h2>
       <p class="lede" style="max-width:720px">The centre is ${c.street ? `<b>${esc(c.street)}</b>, where` : c.name ? `<b>${esc(c.name)}</b>, where` : 'where'} places to eat are thickest${eat ? ` (${eat} within 3.5 km)` : ''}; the rings on the map are a 5, 10 and 15 minute walk from it. Prices are for ${HH[S.hh].who}, a ${L <= 3 ? '2–3' : '4–6'} month furnished let starting in ${MONL[cm]}.</p></div></div>
-    <div class="card"><div class="ch"><span class="eyebrow">Where you’d live</span><span class="muted">numbered as on the map · the best of each row in bold</span></div>${liveGrid(t, R, L)}</div>
-    <div class="card" style="margin-top:20px"><div class="ch"><span class="eyebrow">Further afield</span><span class="muted">from the centre · direction true, distance in time</span></div>${farChart(t)}</div>
-    <p class="fnote">Rental areas are where holiday lets cluster on OpenStreetMap, named by the nearest neighbourhood. Rents spread ${esc(t.town)}’s furnished-let range (${money(R.lo)} to ${money(R.hi)} for ${HH[S.hh].who}) by how close each area is to the surf and the centre; the quality marks are placeholders until listings are read. Times come from straight-line distance: on foot up to 1.8 km at a steady walk, by car beyond that; the airport and hospital times are by road. Places from OpenStreetMap; some towns are mapped more fully than others. “Why locals love it” is written for this mock from what’s widely known about each town, not quoted from residents.</p>
+    <div class="lcards${pair}"><div class="card"><div class="ch"><span class="eyebrow">Where you’d live</span><span class="muted">numbered as on the map${na > 1 ? ' · the best of each row in bold' : ''}</span></div>${liveGrid(t, R, L)}</div>
+    <div class="card"><div class="ch"><span class="eyebrow">Further afield</span><span class="muted">from the centre · direction true, distance in time</span></div>${farChart(t)}</div></div>
+    <p class="fnote">Rental areas are where holiday lets cluster on OpenStreetMap, named by the nearest neighbourhood. Rents spread ${esc(t.town)}’s furnished-let range (${money(R.lo)} to ${money(R.hi)} for ${HH[S.hh].who}) by how close each area is to the surf and the centre; the quality marks are placeholders until listings are read. Times come from straight-line distance: on foot up to 1.8 km at a steady walk, by car beyond that; the airport and hospital times are by road. Places from OpenStreetMap; some towns are mapped more fully than others. “Why locals love it” is written from what’s widely known about each town, not quoted from residents.</p>
   </section>`;
 }
 
