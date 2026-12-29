@@ -95,7 +95,7 @@ for (const p of CAT.towns) {
             school: life.intl_school ? { name: life.intl_school.name, min: life.intl_school.drive_min } : null },
     // surf breaks with the way each beach faces, the usual wave height (m) and the share of clean mornings and afternoons
     spots: (p.spots || []).map(sp => { const q = m.surf?.spots?.[sp.id] || {}, w = q.wind || {};
-      return { name: sp.name, lat: sp.lat, lon: sp.lon, facing: sp.facing, bottom: sp.bottom || '', size: q.size || null,
+      return { name: sp.name, lat: sp.lat, lon: sp.lon, facing: sp.facing, bottom: sp.bottom || '', diff: m.difficulty?.[sp.id]?.d || '', levels: (m.difficulty?.[sp.id]?.levels || []).map(l => l[0]), size: q.size || null,
         am: { b: w.beginner?.am || null, i: w.intermediate?.am || null }, pm: { b: w.beginner?.pm || null, i: w.intermediate?.pm || null } } }),
     wind: m.wind?.rose ? { bands: m.wind.bands, rose: m.wind.rose.map(mo => mo && mo.map(d => d.map(v => Math.round(v * 10) / 10))) } : null,
     rain_mm: (cl.rain || []).map(r),

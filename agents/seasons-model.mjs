@@ -23,6 +23,8 @@ const places = towns.map(t => withIds({ country: t.country, town: t.town, lat: t
 const cmd = process.argv[2];
 if (!['fetch', 'compute', 'all'].includes(cmd)) { console.error('usage: node agents/seasons-model.mjs fetch | compute | all'); process.exit(1); }
 console.log(`${places.length} towns, ${places.reduce((a, p) => a + p.spots.length, 0)} surf breaks`);
+const unrated = places.flatMap(p => p.spots.filter(s => !s.difficulty).map(s => `${p.town}: ${s.name}`));
+if (unrated.length && cmd !== 'fetch') { console.error(`rate these breaks in seasons/catalogue/surf-difficulty.json first: ${unrated.join(', ')}`); process.exit(1); }
 if (cmd !== 'compute') await fetchAll(places);
 if (cmd !== 'fetch') {
   const FILE = join(here, 'out', 'seasons-model.json');
@@ -37,6 +39,7 @@ if (cmd !== 'fetch') {
       wind: c.climate.wind ? pick(c.climate.wind, ['bands', 'rose']) : null,
       surf: s.beginner || s.intermediate ? { years: s.years, rules: s.rules, beginner: s.beginner || Array(12).fill(0), intermediate: s.intermediate || Array(12).fill(0),
         spots: Object.fromEntries(Object.entries(s.spots).map(([k, v]) => [k, pick(v, ['size', 'wind'])])) } : null,
+      difficulty: Object.fromEntries(p.spots.map(x => [x.id, { d: x.difficulty, levels: x.levels }])),
     };
   });
   writeFileSync(FILE, JSON.stringify({ built: new Date().toISOString(), towns: out }));

@@ -7,6 +7,5 @@ motor-sim/.venv/
 motor-sim/models/
 motor-sim/logs/
 __pycache__/
-# Seasons: the town catalogue and its data stay local until the list is expanded beyond the original shortlist
+# Seasons: the town catalogue stays local; the page's own data (seasons/data.json) is published
 seasons/catalogue/
-seasons/data.json
