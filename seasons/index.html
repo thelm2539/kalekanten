@@ -45,8 +45,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .soft{color:var(--ink2)}
 .bad{color:var(--brick)}
 .eyebrow{font:600 10.5px/1.2 var(--sans);font-stretch:72%;letter-spacing:.24em;text-transform:uppercase;color:var(--ink3)}
-.st .sl,.g .rg,.g .rgl,.g .mh,.g .yh,.ptab .hd,.tl .ml,.tl .sg,.mstrip span,.ticks,.badge,.it .ix,.legend,.key,.mkey,.rhs .ph,.cap{font-stretch:80%}
-.st .sv,.bigv,.fitbig .n,.pcost .pv,.now b,.it .ic,.ptab .v{font-variant-numeric:lining-nums tabular-nums}
+.st .sl,.g .rg,.g .rgl,.g .mh,.g .yh,.tl .ml,.tl .sg,.mstrip span,.ticks,.badge,.it .ix,.legend,.key,.mkey,.rhs .ph,.cap{font-stretch:80%}
+.st .sv,.bigv,.fitbig .n,.pcost .pv,.now b,.it .ic{font-variant-numeric:lining-nums tabular-nums}
 .display{font:400 47px/1.04 var(--display);letter-spacing:-.03em;margin:14px 0 0;color:var(--ink)}
 .display em{font-style:italic;color:var(--mark);letter-spacing:-.02em}
 .display.xl{font-size:60px}
@@ -107,7 +107,7 @@ h2{font:400 30px/1.1 var(--display);letter-spacing:-.01em;margin:0}
 .flag.bad{color:var(--brick-ink);border-color:color-mix(in oklab,var(--brick) 45%,transparent);background:var(--brick-bg)}
 .rhs{position:absolute;right:32px;top:88px;width:340px;max-height:calc(100% - 88px - 100px);overflow:auto;padding:16px 8px 10px;scrollbar-width:none}
 .rhs .ph{display:flex;justify-content:space-between;align-items:baseline;padding:0 10px 10px}
-.it{display:grid;grid-template-columns:26px minmax(0,1fr) auto 50px;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:10px 10px;border-radius:var(--r);transition:background .15s}
+.it{display:grid;grid-template-columns:26px minmax(0,1fr) auto 50px 9px;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:10px 10px;border-radius:var(--r);transition:background .15s}
 .it:hover{background:rgba(var(--fg),.04)}
 .it.on{background:rgba(var(--fg),.07);box-shadow:inset 2px 0 0 var(--mark)}
 .it .ix{font:500 11px var(--sans);color:var(--ink3)}
@@ -197,28 +197,53 @@ select{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:
 .key{position:absolute;display:flex;gap:14px;align-items:center;font-size:11px;color:var(--ink3);padding:8px 14px;border-radius:var(--r)}
 .key span{display:flex;align-items:center;gap:7px}
 
-/* the three plans, at the top of the itinerary */
-.ptab{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));margin-top:28px;border-top:1px solid var(--line)}
-.ptab>div{padding:11px 8px 11px 0;border-bottom:1px solid var(--line2);font-size:12.5px;color:var(--ink3)}
-.ptab .hd{font-size:10.5px;color:var(--ink3);display:flex;align-items:center;gap:6px;padding-top:12px}
-.ptab .pn{cursor:pointer;color:var(--ink2)}
-.ptab .pn b{display:block;font:400 19px/1.1 var(--display);color:var(--ink2)}
-.ptab .pn small{font-size:10.5px}
-.ptab .row-on{color:var(--ink)}
-.ptab .row-on b{color:var(--ink)}
-.ptab .v{font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px;cursor:pointer}
-.ptab .v.win{color:var(--ink);font-weight:500}
-.pt3{margin:8px 0 0;border-top:0}
-.pt3>div{padding:6px 3px 6px 0;font-size:12px;border-bottom:1px solid var(--line2)}
-.pt3 .hd{font-size:9.5px;padding:0 3px 5px 0;gap:4px;white-space:nowrap}
-.pt3 .hd .sw{width:6px;height:6px}
-.pt3 .pn{padding-left:8px}
-.pt3 .pn b{font-size:15px}
-.pt3 .pn small{font-size:9.5px;color:var(--ink4);white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
-.pt3 .row-on{background:rgba(var(--fg),.055)}
-.pt3 .pn.row-on{box-shadow:inset 2px 0 0 var(--mark)}
-.pt3 .v{gap:4px}
-.pt3 .v .sw{width:6px;height:6px}
+/* the plans, at the top of the itinerary: three options and your own */
+.btn.sm{padding:5px 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn.sm:disabled{opacity:.4;cursor:default}
+.plist{padding:0 2px}
+.po{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:9px 8px 9px 10px;border-top:1px solid var(--line2);border-radius:var(--r);cursor:pointer;transition:background .15s}
+.po:hover{background:rgba(var(--fg),.04)}
+.po.on{background:rgba(var(--fg),.07);box-shadow:inset 2px 0 0 var(--mark)}
+.po .pm,.po.mk{border:0;background:none;padding:0;text-align:left;min-width:0;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:8px;align-items:center}
+.po .lt{grid-row:1/3;width:22px;height:22px;border-radius:50%;border:1px solid var(--ink4);display:grid;place-items:center;font:600 10.5px/1 var(--sans);color:var(--ink2)}
+.po.on .lt{background:var(--mark);border-color:var(--mark);color:var(--mark-on)}
+.po b{font:400 18px/1.1 var(--display);letter-spacing:-.005em;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po.on b,.po:hover b{color:var(--ink)}
+.po small{font-size:10.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po.mk{width:100%;padding:10px 8px 10px 10px;border-top:1px dashed var(--line)}
+.po.mk .lt{border-style:dashed}
+.kb{align-self:start;border:1px solid transparent;background:none;border-radius:var(--r);padding:4px 7px;font-size:11px;color:var(--ink3);display:inline-flex;align-items:center;gap:5px}
+.kb:hover{color:var(--ink);border-color:var(--line)}
+.kb.on{color:var(--mark)}.kb.on .kp{fill:currentColor}
+.pv2{grid-column:1/-1;display:grid;gap:4px;padding-left:30px;font-size:12px;color:var(--ink3)}
+.pv2>span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.pv2 .win{color:var(--ink);font-weight:500}
+.pv2.hd{padding:0 8px 6px 40px;font-size:9.5px;font-stretch:80%}
+.pv2.hd>span{gap:4px}.pv2.hd .sw,.pv2 .sw{width:6px;height:6px}
+/* the trail: whole plan, then each stop, in one place on the plan and in every town */
+.trail{position:absolute;top:88px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;outline:0;max-width:calc(100% - 860px);z-index:3}
+@media (max-width:1280px){.trail{max-width:calc(100% - 770px)}.trail [data-stop]{padding:6px 7px}}
+.trail button{border:0;background:none;border-radius:2px;padding:6px 10px;font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0;flex:0 1 auto;transition:background .15s,color .15s}
+.trail button:hover{background:rgba(var(--fg),.07);color:var(--ink)}
+.trail button span{overflow:hidden;text-overflow:ellipsis}
+.trail i{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:700 9.5px/1 var(--sans);border:1px solid var(--mark);color:var(--mark)}
+.trail .on{background:rgba(var(--fg),.12);color:var(--ink);font-weight:500}
+.trail .on i{background:var(--mark);color:var(--mark-on)}
+.trail [data-whole]{flex:none}
+.trail small{color:var(--ink3);font-weight:400}
+.trail .look{flex:none}
+.trail.tight [data-stop]:not(.on) span{display:none}
+.trail.tight [data-stop]{padding:6px 5px}
+.it .go{color:var(--ink4);display:grid;place-items:center;transition:translate .15s,color .15s}
+.it:hover .go{color:var(--ink);translate:2px 0}
+/* a note with something to do about it */
+#say{position:fixed;left:50%;bottom:104px;translate:-50% 14px;z-index:60;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px;border-radius:var(--r);background:var(--ink);color:var(--bg);font-size:12.5px;box-shadow:var(--shadow);opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s;white-space:nowrap}
+#say.on{opacity:1;translate:-50% 0;visibility:visible}
+#say span{margin-right:8px}
+#say button{border:0;background:rgba(var(--bgc),.14);border-radius:2px;padding:5px 10px;font-weight:600}
+#say button:hover{background:rgba(var(--bgc),.24)}
+#say .x{background:none;padding:5px 8px;font-weight:400}
+button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .ss.vs .vv{color:var(--ink3)}
 
 /* below the stage */
@@ -304,8 +329,8 @@ main{max-width:1360px;margin:0 auto;padding:10px 48px 80px}
 .maplibregl-ctrl-attrib a{color:var(--ink2)}
 .maplibregl-ctrl-attrib-button{filter:invert(var(--inv,1))}
 html.day .maplibregl-ctrl-attrib-button{--inv:0}
-.back{border:0;background:none;padding:0;color:var(--ink3);font-size:12px;display:inline-flex;align-items:center;gap:8px;margin-bottom:16px}
-.back:hover{color:var(--ink)}
+.back{border:1px solid var(--line);border-radius:var(--r);background:rgba(var(--fg),.04);padding:7px 12px;color:var(--ink);font-size:12px;display:inline-flex;align-items:center;gap:8px;margin-bottom:16px}
+.back:hover{border-color:rgba(var(--fg),.35)}
 .back svg{transform:rotate(180deg);width:13px;height:13px}
 .pcost{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .pcost .ph2{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3)}
@@ -432,7 +457,7 @@ footer{max-width:1360px;margin:0 auto;padding:0 48px 48px;color:var(--ink4);font
 .empty{max-width:560px;margin:0 auto;text-align:center;color:var(--ink2);padding-top:40vh}
 .empty code{background:var(--fill);padding:2px 6px;border-radius:5px}
 @media (max-height:860px){.pcost .pv{font-size:42px}.dayp .dm{font-size:26px;margin-bottom:8px}.wx b{font-size:21px}.pcost{margin-top:14px;padding-top:10px}.crow small{display:none}.crow{grid-template-columns:8px 58px 64px}.back{margin-bottom:10px}.act .s{display:none}.act .cb{height:18px}.sb{padding:9px 0}.chip .t{margin-top:4px}.bigv{font-size:36px}.display{font-size:44px}.display.xl{font-size:56px}.lhs{top:82px}.lede{font-size:13.5px;margin-top:12px}.stats{margin-top:18px;padding-top:14px}.st .sv{font-size:32px}.st .sv.xl{font-size:44px}.flag{margin-top:14px}.fitbig .n{font-size:84px}}
-@media (max-width:1280px){.it{grid-template-columns:22px minmax(0,1fr) auto 44px;gap:8px}.display{font-size:46px}.display.xl{font-size:56px}.lhs{width:360px}.rhs{width:310px}.setp{width:370px}.fitbig .n{font-size:88px}}
+@media (max-width:1280px){.it{grid-template-columns:18px minmax(0,1fr) auto 42px 9px;gap:6px}.it .iw b{font-size:17px}.it .iw small{display:block;white-space:nowrap}.dotbar{gap:1.5px}.dotbar i{width:4px;height:4px}.display{font-size:46px}.display.xl{font-size:56px}.lhs{width:360px}.rhs{width:310px}.setp{width:370px}.fitbig .n{font-size:88px}}
 /* the chart's furniture: paper grain, a neatline with a degree scale, and the entrance */
 body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;background:var(--grain);background-size:200px;opacity:var(--grain-o)}
 .neat{position:fixed;inset:6px;border:1px solid rgba(var(--fg),.22);pointer-events:none;z-index:95}
@@ -468,6 +493,7 @@ body{--el:0ms}
 <main id="main"></main>
 <footer id="foot"></footer>
 <div id="tip"></div>
-<script type="module" src="app.js?v=46"></script>
+<div id="say" role="status"></div>
+<script type="module" src="app.js?v=47"></script>
 </body>
 </html>

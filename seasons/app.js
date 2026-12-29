@@ -63,7 +63,23 @@ const HH = {
 let REGIONS = [];                                       // [name, [country codes]] in map order, from the data
 const PASSPORTS = { AU: 'an Australian passport' };      // whose visitor stays the data holds
 const passWords = () => PASSPORTS[D?.passport] || 'one passport';
-const KINDS = [['activity', 'Most activity'], ['cost', 'Lowest cost'], ['balanced', 'Balanced']];
+// Ways to plan, each a name, what it leans towards, and a score for one stay: x = { act 0–1, cost, over (share above target), hop (1,000 km),
+// t, cms (calendar months), fresh (a region the plan hasn't used) }. The first three open; "New options" deals the rest in turn.
+const between = (v, lo, hi, fade) => v == null ? .3 : Math.max(0, 1 - Math.max(0, lo - v, v - hi) / fade);
+const KINDS = {
+  activity: { name: 'Full throttle', sub: 'leans to good days', score: x => x.act * 100 - x.hop * .6 - x.over * 40 },
+  cost: { name: 'Long runway', sub: 'leans to low cost', score: x => -x.cost / S.target * 70 + x.act * 25 - x.hop * .6 },
+  balanced: { name: 'Sweet spot', sub: 'good days for the money', score: x => x.act * 70 - Math.max(0, x.cost - S.target * .85) / S.target * 90 - x.hop * 1.1 },
+  roots: { name: 'Put down roots', sub: 'leans to longer stays', long: true, score: x => x.act * 80 - x.hop - x.over * 40 },
+  summer: { name: 'Endless summer', sub: 'leans to 23–31° days', score: x => x.act * 45 + mean(x.cms.map(cm => between(x.t.climate.tmax[cm], 23, 31, 8))) * 60 - x.hop * .6 - x.over * 40 },
+  hops: { name: 'Short hops', sub: 'leans to short flights', score: x => x.act * 60 - x.hop * 14 - x.over * 40 },
+  world: { name: 'Far corners', sub: 'leans to new parts of the world', score: x => x.act * 60 + (x.fresh ? 45 : 0) - x.over * 40 },
+  quiet: { name: 'Quiet life', sub: 'leans to small towns', score: x => x.act * 65 + (!x.t.life.population || x.t.life.population < 30000 ? 35 : x.t.life.population < 100000 ? 10 : 0) - x.hop * .6 - x.over * 40 },
+  dry: { name: 'Blue skies', sub: 'leans to dry months', score: x => x.act * 45 + mean(x.cms.map(cm => between(x.t.climate.rain_days[cm], 0, 3, 12))) * 60 - x.hop * .6 - x.over * 40 },
+  warm: { name: 'No wetsuit', sub: 'leans to warm water', need: 'surf', score: x => x.act * 55 + mean(x.cms.map(cm => x.t.climate.sea?.[cm] == null ? 0 : between(x.t.climate.sea[cm], 25, 40, 4))) * 50 - x.hop * .6 - x.over * 40 },
+  lights: { name: 'City lights', sub: 'leans to big cities', need: 'city', score: x => x.act * 40 + x.t.city * .6 - x.hop * .6 - x.over * 40 },
+};
+const OWN = { name: 'Your call' };
 const CHEV = `<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 7 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON = {
   walk: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="m8 22 3-7 3 3v4M9.5 12l1.5-4 3 1 2 3 3 1M11 8l-4 3v3"/></svg>',
@@ -73,6 +89,9 @@ const ICON = {
   check: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
   ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
   arrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  keep: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path class="kp" d="M4 2.2h8v11.6L8 10.6l-4 3.2z"/></svg>',
+  globe: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.2"/><path d="M1.8 8h12.4M8 1.8c4 3.6 4 8.8 0 12.4M8 1.8c-4 3.6-4 8.8 0 12.4"/></svg>',
+  deal: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 1.6v3h-3"/></svg>',
   play: '<svg width="13" height="13" viewBox="0 0 12 12"><path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/></svg>',
   pause: '<svg width="13" height="13" viewBox="0 0 12 12"><rect x="2" y="1.5" width="3" height="9" rx="1" fill="currentColor"/><rect x="7" y="1.5" width="3" height="9" rx="1" fill="currentColor"/></svg>',
 };
@@ -81,7 +100,7 @@ const ICON = {
 const KEY = 'seasons-mock-v1';
 const monthAhead = i => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
 const DEF = { view: 'setup', hh: 'couple', acts: ['surf', 'hike'], level: 'b', cur: 'AUD', target: 5000, start: monthAhead(1), months: 12,
-  plans: null, active: 0, lens: 'surf', cmpA: null, cmpB: null, scLens: null, theme: 'night' };
+  plans: null, active: 0, stash: null, last: {}, dealt: [], lens: 'surf', cmpA: null, cmpB: null, scLens: null, theme: 'night' };
 let S = { ...DEF, ...(JSON.parse(localStorage[KEY] || 'null') || {}) };
 if (S.view === 'compare') S.view = 'plan';              // the Compare view folded into Plan
 if (!/^\d{4}-\d\d$/.test(S.start || '') || S.start < DEF.start) { S.start = DEF.start; S.plans = null }   // a saved start in the past moves to next month
@@ -97,6 +116,10 @@ function applyTheme() {
   setPlaceLook({ day, eat: COL.city, ink: INK });
 }
 applyTheme();
+
+// plans saved before they had names of their own
+const OLD = { 'Most activity': 'activity', 'Lowest cost': 'cost', 'Balanced': 'balanced' };
+(S.plans || []).forEach(p => { if (!p.k && !p.own) p.k = OLD[p.kind] || 'balanced' });
 
 /* ---------- money ---------- */
 const rate = () => S.cur === 'USD' ? D.fx.USD : 1;
@@ -186,12 +209,12 @@ function stats(m) {
     dist, flights, hrs, issues: iss, problems: iss.filter(i => i.kind === 'over').length, over: per.filter(v => v != null && v > S.target).length, gaps: m.length - n };
 }
 
-/* a simple plan generator for the three starting plans (the real one comes in phase 3) */
-function generate(kind) {
-  const N = S.months, m = new Array(N).fill(null), used = new Set();
+/* a simple plan generator: a stay at a time, the best town for this kind of plan. avoid: towns to steer away from, by how many points */
+function generate(kind, avoid = null, pen = 0) {
+  const N = S.months, m = new Array(N).fill(null), used = new Set(), K = KINDS[kind], regions = new Set();
+  const regionOf = t => REGIONS.findIndex(([, cs]) => cs.includes(t.country));
   let k = 0, prev = null;
-  while (k < N) {
-    const left = N - k, L = left <= 3 ? left : left === 4 ? 2 : 3;
+  const pick = L => {
     let best = null, bs = -Infinity;
     for (const t of TOWNS) {
       if (t.id === prev || t.stay.days < L * 30 - 2) continue;
@@ -199,24 +222,100 @@ function generate(kind) {
       if (schengenUsed(tm).some(d => d > 90)) continue;
       if (t.stay.zone === 'ca4' && prev && BY.get(prev).stay.zone === 'ca4') continue;
       if (stayRuns(tm.slice(0, k + L)).some(g => g.n * 30 > g.days + 2)) continue;
-      let act = 0, cost = 0;
-      for (let j = 0; j < L; j++) { act += actScore(t, cal(k + j)); cost += mcost(t, cal(k + j), L) }
+      let act = 0, cost = 0; const cms = [];
+      for (let j = 0; j < L; j++) { const cm = cal(k + j); cms.push(cm); act += actScore(t, cm); cost += mcost(t, cm, L) }
       act /= L; cost /= L;
-      const hop = prev ? km(BY.get(prev), t) / 1000 : 0, over = Math.max(0, cost - S.target) / S.target;
-      let s = kind === 'activity' ? act * 100 - hop * .6 - over * 40
-            : kind === 'cost' ? -cost / S.target * 70 + act * 25 - hop * .6
-            : act * 70 - Math.max(0, cost - S.target * .85) / S.target * 90 - hop * 1.1;
+      let s = K.score({ t, act, cost, cms, hop: prev ? km(BY.get(prev), t) / 1000 : 0, over: Math.max(0, cost - S.target) / S.target, fresh: !regions.has(regionOf(t)) });
       if (used.has(t.id)) s -= 12;
+      if (avoid?.has(t.id)) s -= pen;
       if (s > bs) { bs = s; best = t }
     }
+    return best;
+  };
+  while (k < N) {
+    const left = N - k;
+    let L = left <= 3 ? left : left === 4 ? 2 : 3, best = null;
+    if (K.long && left > 3) for (const l of [6, 5, 4]) { if (l > left || left - l === 1) continue; best = pick(l); if (best) { L = l; break } }
+    best ||= pick(L);
     if (!best) break;
     for (let j = 0; j < L; j++) m[k + j] = best.id;
-    used.add(best.id); prev = best.id; k += L;
+    used.add(best.id); regions.add(regionOf(best)); prev = best.id; k += L;
   }
   return m;
 }
-function buildPlans() { S.plans = KINDS.map(([k, n], i) => ({ name: 'Plan ' + 'ABC'[i], kind: n, months: generate(k) })); S.active = 0 }
+const LET = 'ABCD';
+const nameOf = i => 'Plan ' + LET[i], titleOf = p => p.own ? OWN.name : KINDS[p.k].name, subOf = p => p.own ? `built on ${p.from}` : KINDS[p.k].sub;
+const ownPlan = () => S.plans?.[3] || null;
+const towns = m => new Set(m.filter(Boolean));
+const shared = (a, b) => { const A = towns(a), B = towns(b); return [...A].filter(id => B.has(id)).length / Math.max(1, Math.min(A.size, B.size)) };
+// a plan of this kind that shares at most half its towns with any plan in others, steering away from their towns only as hard as it takes
+function fresh(kind, others) {
+  const avoid = new Set(others.flatMap(m => m.filter(Boolean)));
+  let m = generate(kind);
+  for (const pen of [15, 30, 60, 120]) { if (others.every(o => shared(m, o) <= .5)) break; m = generate(kind, avoid, pen) }
+  return m;
+}
+// deal new plans into the slots that aren't kept: the kinds shown longest ago come up first
+function deal() {
+  const old = S.plans || [], keep = [0, 1, 2].map(i => old[i]?.keep ? old[i] : null), on = new Set([0, 1, 2].map(i => old[i]?.k));
+  const age = k => S.dealt.lastIndexOf(k), pool = Object.keys(KINDS).filter(k => (!KINDS[k].need || acts().includes(KINDS[k].need)) && !on.has(k)).sort((a, b) => age(a) - age(b));
+  const out = [...keep], seen = old.slice(0, 3).map(p => p.months);
+  for (let i = 0; i < 3; i++) {
+    if (out[i]) continue;
+    const k = pool.shift(), months = fresh(k, [...seen, ...(S.last[k] ? [S.last[k]] : [])]);
+    out[i] = { k, months }; seen.push(months); S.last[k] = months; S.dealt = [...S.dealt.filter(x => x !== k), k];
+  }
+  if (old[3]) out.push(old[3]);
+  S.plans = out;
+}
+// new choices in Setup drop the options, but not the plans you kept or made, as long as the dates still fit them
+function dropPlans() {
+  if (S.plans) S.stash = { start: S.stamped?.start, months: S.stamped?.months, plans: S.plans.map(p => p.keep || p.own ? p : null) };
+  S.plans = null;
+}
+function buildPlans() {
+  const st = S.stash, back = st && st.start === S.start && st.months === S.months ? st.plans : [];
+  S.last = {}; S.dealt = []; S.plans = []; S.stash = null; S.active = 0;
+  const slots = [0, 1, 2].map(i => back[i] || null);     // plans kept from before the change of setup stay put
+  const pool = Object.keys(KINDS).filter(k => (!KINDS[k].need || acts().includes(KINDS[k].need)) && !slots.some(p => p?.k === k));
+  for (let i = 0; i < 3; i++) if (!slots[i]) { const k = pool.shift(); slots[i] = { k, months: fresh(k, slots.filter(Boolean).map(p => p.months)) } }
+  S.plans = slots;
+  S.plans.forEach(p => { S.last[p.k] = p.months; S.dealt.push(p.k) });
+  if (back[3]) S.plans.push(back[3]);
+  S.stamped = { start: S.start, months: S.months };
+}
 const plan = () => S.plans[S.active];
+
+/* ---------- a note at the foot of the stage, with something to do about it ---------- */
+let sayT = 0;
+function say(text, ...acts) {
+  const el = $('#say'); clearTimeout(sayT);
+  el.innerHTML = `<span>${text}</span>${acts.map(([t], i) => `<button data-i="${i}">${t}</button>`).join('')}<button class="x" aria-label="Dismiss">×</button>`;
+  el.classList.add('on');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { hush(); acts[b.dataset.i]?.[1]() });
+  sayT = setTimeout(hush, 9000);
+}
+function hush() { clearTimeout(sayT); $('#say').classList.remove('on') }
+// run a change to the plans that can be taken back from the note
+function undoable(fn, text) {
+  const was = JSON.stringify([S.plans, S.active, S.dealt, S.last]);
+  fn(); S.gm = null; camBump++; save(); intro(); renderPlan();
+  say(text, ['Undo', () => { [S.plans, S.active, S.dealt, S.last] = JSON.parse(was); S.gm = null; camBump++; save(); render() }]);
+}
+function newOptions() {
+  stopPlay();
+  const n = S.plans.slice(0, 3).filter(p => !p.keep).length;
+  undoable(deal, n === 3 ? 'Three new options.' : `${cap(WORDS[n])} new option${n === 1 ? '' : 's'}; the plan${n === 2 ? '' : 's'} you kept stayed.`);
+}
+// Plan D: your own copy of an option. The options themselves stay as they were laid out
+function customise(i) {
+  const make = () => { const src = S.plans[i]; S.plans[3] = { own: true, from: titleOf(src), base: [...src.months], months: [...src.months] }; S.active = 3 };
+  const toGrid = () => $('#main .sect')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!ownPlan()) { make(); S.gm = null; save(); render(); toGrid(); return }
+  if (i === 3) { toGrid(); return }
+  say(`Plan D already holds your version of ${ownPlan().from}.`, ['Open Plan D', () => { pickPlan(3); toGrid() }], [`Replace it with ${titleOf(S.plans[i])}`, () => { undoable(make, 'Plan D replaced.'); toGrid() }]);
+}
+function pickPlan(i) { if (S.active === i) return; S.active = i; S.gm = null; stopPlay(); hush(); save(); render() }
 
 /* ---------- tooltip ---------- */
 const tip = $('#tip');
@@ -256,7 +355,7 @@ function render() {
   $('#theme').querySelectorAll('button').forEach(b => b.onclick = () => { if (S.theme === b.dataset.th) return; S.theme = b.dataset.th; save(); applyTheme(); render() });
   $('#nav').innerHTML = [['setup', 'Setup'], ['plan', 'Plan']].map(([k, t]) =>
     `<button data-view="${k}" class="${S.view === k ? 'on' : ''}">${t}</button>`).join('');
-  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (!S.plans) buildPlans(); S.view = b.dataset.view; S.gm = null; save(); render(); scrollTo(0, 0) });
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { if (!S.plans) buildPlans(); if (PL) leavePlace(); S.view = b.dataset.view; S.gm = null; hush(); save(); render(); scrollTo(0, 0); trackUrl() });
   ({ setup: renderSetup, plan: renderPlan })[S.view]();
   $('#foot').innerHTML = `Design mock with partly real data, ${TOWNS.length} towns. Surf: good days a month for beginners and intermediates, counted from 2022–25 wave and wind history at each break. Weather: Open-Meteo. Hiking: weather only, trails not counted yet. City: a stand-in index from places to eat, town size and airport time. Costs: estimates for a furnished let, ${HH[S.hh].label.toLowerCase()}. Visitor stays are for ${passWords()}; other passports aren’t covered yet. Land outline: Natural Earth. Close-ups: OpenFreeMap and OpenStreetMap (places to eat, shops, holiday lets, neighbourhoods, trails, airports), terrain from Mapzen on AWS open data. Rental prices by area and their quality are placeholders.`;
 }
@@ -293,7 +392,7 @@ function renderSetup() {
     </div>`;
   $('#main').innerHTML = '';
   const o = $('#ov');
-  const changed = () => { S.plans = null; save(); renderSetup() };
+  const changed = () => { dropPlans(); save(); renderSetup() };
   o.querySelectorAll('[data-hh]').forEach(b => b.onclick = () => { S.hh = b.dataset.hh; changed() });
   o.querySelectorAll('[data-act]').forEach(b => b.onclick = e => {
     if (e.target.closest('[data-lvl]')) return;
@@ -303,11 +402,11 @@ function renderSetup() {
   o.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { S.cur = b.dataset.cur; changed() });
   const tg = $('#tgt');
   tg.oninput = () => { S.target = +tg.value / rate(); setupTargetBits() };
-  tg.onchange = () => { S.plans = null; save() };
+  tg.onchange = () => { dropPlans(); save() };
   $('#len').oninput = e => { S.months = +e.target.value; $('#lenv').textContent = lenText(S.months); setLen(e.target) };
   $('#len').onchange = () => changed();
   $('#start').onchange = e => { S.start = e.target.value; changed() };
-  $('#go').onclick = () => { buildPlans(); S.view = 'plan'; S.lens = acts()[0]; S.gm = null; save(); render(); scrollTo(0, 0) };
+  $('#go').onclick = () => { if (!S.plans) buildPlans(); S.view = 'plan'; S.lens = acts()[0]; S.gm = null; save(); render(); scrollTo(0, 0); trackUrl() };
   setLen($('#len'));
   setupTargetBits();
 }
@@ -336,7 +435,11 @@ function setupScene() {
 /* ---------- plan ---------- */
 let paint = null;
 document.addEventListener('mouseup', () => { if (paint) { paint = null; save(); if (S.view === 'plan') renderPlan() } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && PL) { stopPlay(); leavePlace(); renderPlan() } });
+document.addEventListener('keydown', e => {
+  if (!PL || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,select')) return;
+  if (e.key === 'Escape') wholePlan();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const R = runs(plan().months), i = R.findIndex(r => r.id === PL.id && PL.k >= r.from && PL.k <= r.to), x = i < 0 ? null : R[i + (e.key === 'ArrowLeft' ? -1 : 1)]; if (x) enterPlace(x.id, x.from) }
+});
 function goodness(a, v) { return a === 'cost' ? Math.max(0, Math.min(1, (1.6 * S.target - v) / (1.2 * S.target))) : Math.max(0, Math.min(1, v / ACT[a].cap)) }
 function shade(a, v) { if (a !== 'cost' && !v) return RAMP[a][0]; return RAMP[a][1 + Math.min(5, Math.floor(goodness(a, v) * 6))] }   // cost: your target sits mid-ramp
 const lensVal = (a, t, k, L = 3) => a === 'cost' ? mcost(t, cal(k), L) : val(a, t, cal(k));
@@ -354,9 +457,10 @@ function renderPlan() {
   if (PL) placeMap(); else setTimeout(warmPlace, 1500);
 }
 
-// the three plans side by side, at the top of the itinerary: pick one; in each column the better value is lit
+// the plans side by side, at the top of the itinerary: pick one, keep it, deal new ones, or make your own as Plan D.
+// In each column the better value is lit
 function plansTable() {
-  const A = acts(), P = S.plans.map(p => ({ p, s: stats(p.months) }));
+  const A = acts(), P = S.plans.map(p => ({ p, s: stats(p.months) })), kept = S.plans.slice(0, 3).filter(p => p.keep).length;
   const cols = [['A month', 'lo', s => s.avg, v => kmoney(v), null, 'Cost a month, on average'],
     ...A.map(a => [ACT[a].short, 'hi', s => a === 'city' ? s.city : s[a], v => String(Math.round(v)), COL[a], a === 'city' ? 'City life, of 100' : `Good ${ACT[a].short.toLowerCase()} days in all`]),
     ['Moves', 'lo', s => s.moves, v => String(v), null, 'Flights between stays'],
@@ -366,14 +470,29 @@ function plansTable() {
     const near = v => Math.abs(v - best) <= Math.max(Math.abs(best) * .02, lbl === 'Moves' || lbl === 'Visas' ? 0 : 1);
     return vals.every(near) ? vals.map(() => false) : vals.map(near);
   });
-  let t = `<div class="hd"></div>` + cols.map(([lbl, , , , c, tip]) => `<div class="hd" data-tip="${tip}">${c ? `<span class="sw" style="background:${c}"></span>` : ''}${lbl}</div>`).join('');
-  P.forEach(({ p, s }, i) => {
-    const on = i === S.active;
-    t += `<div class="pn ${on ? 'row-on' : ''}" data-pl="${i}"><b>${p.name}</b><small>${esc(p.kind)}</small></div>` +
-      cols.map(([, , get, fmt, c], j) => `<div class="v num ${win[j][i] ? 'win' : ''} ${on ? 'row-on' : ''}" data-pl="${i}">${win[j][i] && c ? `<span class="sw" style="background:${c}"></span>` : ''}${fmt(get(s))}</div>`).join('');
-  });
-  return `<div class="ph"><span class="eyebrow">Your three plans</span><span class="muted" style="font-size:10.5px">pick one · the better value is lit</span></div>
-    <div class="ptab pt3" style="grid-template-columns:minmax(0,1.5fr) repeat(${cols.length},minmax(0,1fr))">${t}</div>`;
+  const grid = `style="grid-template-columns:minmax(0,1.3fr) repeat(${cols.length - 1},minmax(0,1fr))"`;
+  const rows = P.map(({ p, s }, i) => `<div class="po ${i === S.active ? 'on' : ''}" data-pl="${i}">
+      <button class="pm" aria-pressed="${i === S.active}"><i class="lt">${LET[i]}</i><b>${titleOf(p)}</b><small>${esc(subOf(p))}</small></button>
+      ${p.own ? `<button class="kb" data-bin aria-label="Remove Plan D" data-tip="Remove Plan D">×</button>`
+        : `<button class="kb ${p.keep ? 'on' : ''}" data-keep="${i}" aria-pressed="${!!p.keep}" data-tip="${p.keep ? 'Kept: new options leave this plan alone. Click to let it go' : 'Keep this plan when you ask for new options'}">${ICON.keep}${p.keep ? 'Kept' : 'Keep'}</button>`}
+      <div class="pv2 num" ${grid}>${cols.map(([, , get, fmt, c], j) => `<span class="${win[j][i] ? 'win' : ''}">${win[j][i] && c ? `<span class="sw" style="background:${c}"></span>` : ''}${fmt(get(s))}</span>`).join('')}</div></div>`).join('');
+  return `<div class="ph"><span class="eyebrow">Plans</span><button class="btn sm" id="deal" ${kept === 3 ? 'disabled' : ''} data-tip="${kept === 3 ? 'All three are kept: let one go to make room' : kept ? 'Replaces the plans you haven’t kept' : 'Three different plans for the same setup. Keep any you want to hold on to'}">${ICON.deal}New options</button></div>
+    <div class="plist"><div class="pv2 hd" ${grid}>${cols.map(([lbl, , , , c, tip]) => `<span data-tip="${tip}">${c ? `<span class="sw" style="background:${c}"></span>` : ''}${lbl}</span>`).join('')}</div>${rows}
+    ${ownPlan() ? '' : `<button class="po mk" id="mkown"><i class="lt">D</i><b>Customise a plan</b><small>start from ${titleOf(plan())}, change any month</small></button>`}</div>`;
+}
+// the trail: the whole plan and each stop on it, in the same place on the plan and in every town
+function trail(R) {
+  const p = plan(), at = PL ? R.findIndex(r => r.id === PL.id && PL.k >= r.from && PL.k <= r.to) : -1, i0 = PL && at < 0 ? R.findIndex(r => r.id === PL.id) : at;
+  const tight = R.length > (innerWidth > 1500 ? 6 : innerWidth > 1360 ? 5 : 4);
+  return `<nav class="glass trail ${tight ? 'tight' : ''}" style="left:${planX() * 100}%" aria-label="The whole plan and its towns">
+    <button data-whole class="${PL ? '' : 'on'}" ${PL ? '' : 'aria-current="page"'} data-tip="${PL ? `Back to all of ${nameOf(S.active)}<br><span class='tm'>Esc</span>` : `${nameOf(S.active)}, ${titleOf(p)}`}">${ICON.globe}Whole plan</button>
+    ${R.map((r, i) => { const t = BY.get(r.id), on = i === i0; return `<button data-stop="${i}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''} data-tip="<b>${esc(t.town)}</b> <span class='tm'>${cname(t.country)}</span><br>${monRange(r)}"><i>${i + 1}</i><span>${esc(t.town)}</span></button>` }).join('')}
+    ${PL && i0 < 0 ? `<button class="on look" aria-current="page"><span>${esc(BY.get(PL.id).town)}</span><small>not in this plan</small></button>` : ''}</nav>`;
+}
+function bindTrail(R) {
+  const o = $('#ov');
+  o.querySelectorAll('[data-whole]').forEach(b => b.onclick = () => PL ? wholePlan() : S.gm != null && (stopPlay(), S.gm = null, camBump++, renderPlan()));
+  o.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => { const r = R[+b.dataset.stop]; if (!PL || PL.id !== r.id || PL.k !== r.from) enterPlace(r.id, r.from) });
 }
 function planStage(p, st) {
   const A = acts(), m = p.months, N = m.length, lens = S.lens, gm = S.gm, R = st.R;
@@ -395,11 +514,11 @@ function planStage(p, st) {
     const g = mean(ks.map(k => goodness(lens, lensVal(lens, t, k, r.len)))), lit = Math.round(g * 10), on = cur && cur.from === r.from;
     const bad = st.issues.some(x => x.kind === 'over' && x.k >= r.from && x.k <= r.to);
     const lv = lens === 'cost' ? `${money(c)} a month` : lens === 'city' ? `city life ${t.city} of 100` : `${Math.round(mean(ks.map(k => val(lens, t, cal(k)))))} ${ACT[lens].unit} a month`;
-    let x = `<button class="it ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-it="${r.from}">
+    let x = `<button class="it ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-open="${r.from}" aria-label="Open ${esc(t.town)}">
       <span class="ix">${String(i + 1).padStart(2, '0')}</span>
       <span class="iw"><b>${esc(t.town)}</b><small>${cname(t.country)} · ${monRange(r)}</small></span>
       <span class="dotbar" data-tip="${esc(t.town)}: ${lv}">${Array.from({ length: 10 }, (_, j) => `<i style="${j < lit ? `background:${COL[lens]}` : ''}"></i>`).join('')}</span>
-      <span class="ic num">${bad ? ICON.warn.replace(/14/g, '11') + ' ' : ''}${kmoney(c)}</span></button>`;
+      <span class="ic num">${bad ? ICON.warn.replace(/14/g, '11') + ' ' : ''}${kmoney(c)}</span><span class="go">${CHEV}</span></button>`;
     if (on) {
       const inM = new Set(ks.map(cal));
       x += `<div class="itx"><div class="mstrip">${MON.map((_, cm) => `<div class="${inM.has(cm) ? 'in' : ''}" style="background:${shade(lens, lens === 'cost' ? mcost(t, cm, r.len) : val(lens, t, cm))}" data-tip="${esc(t.town)} · ${MONL[cm]}<br>${lens === 'cost' ? money(mcost(t, cm, r.len)) + ' a month' : lens === 'city' ? 'city life ' + t.city + ' of 100' : val(lens, t, cm) + ' ' + ACT[lens].unit}"></div>`).join('')}
@@ -426,7 +545,7 @@ function planStage(p, st) {
   }
 
   $('#ov').innerHTML = `<div class="scrim"></div>
-    <div class="lhs"><div class="eyebrow">${p.name} · ${esc(p.kind)}</div>
+    <div class="lhs"><div class="eyebrow">${nameOf(S.active)} · ${titleOf(p)}</div>
       <h1 class="display">${cap(lenWords(N))}.<br>${R.length ? `${cap(WORDS[R.length])} home${R.length === 1 ? '' : 's'}.` : 'No homes yet.'}<br><em>${l3}</em></h1>
       <p class="lede">${lede}</p>
       <div class="stats" style="grid-template-columns:1fr;gap:0">
@@ -442,13 +561,19 @@ function planStage(p, st) {
       </div>
       ${flag}
     </div>
-    <div class="glass rhs">${plansTable()}<div class="ph" style="margin-top:14px"><span class="eyebrow">Itinerary · ${p.name}</span><span class="muted" style="font-size:10.5px">dots: ${lens === 'cost' ? 'how far under your target' : lens === 'city' ? 'city life' : ACT[lens].unit + ' a month'}</span></div>${rows || '<div class="muted" style="padding:10px">No stays yet.</div>'}</div>
+    <div class="glass rhs">${plansTable()}<div class="ph" style="margin-top:14px"><span class="eyebrow">Itinerary · ${nameOf(S.active)}</span><span class="muted" style="font-size:10.5px">dots: ${lens === 'cost' ? 'how far under your target' : lens === 'city' ? 'city life' : ACT[lens].unit + ' a month'}</span></div>${rows || '<div class="muted" style="padding:10px">No stays yet.</div>'}</div>
+    ${trail(R)}
     ${capTxt ? `<div class="glass cap" style="left:${planX() * 100}%">${capTxt}</div>` : ''}
     ${dockHtml(m, st)}`;
   const o = $('#ov');
-  o.querySelectorAll('.rhs [data-it]').forEach(b => b.onclick = e => { if (e.target.closest('[data-closer]')) return; stopPlay(); const f = +b.dataset.it; S.gm = S.gm != null && runAt(m, S.gm)?.from === f ? null : f; if (S.gm == null) camBump++; renderPlan() });
+  o.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const f = +b.dataset.open; enterPlace(m[f], f) });
   o.querySelectorAll('[data-closer]').forEach(b => b.onclick = () => { const f = +b.dataset.closer; enterPlace(m[f], f) });
-  o.querySelectorAll('.pt3 [data-pl]').forEach(b => b.onclick = () => { if (S.active === +b.dataset.pl) return; S.active = +b.dataset.pl; S.gm = null; stopPlay(); save(); render() });
+  o.querySelectorAll('[data-pl]').forEach(b => b.onclick = e => { if (!e.target.closest('.kb')) pickPlan(+b.dataset.pl) });
+  o.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const q = S.plans[+b.dataset.keep]; q.keep = !q.keep; save(); renderPlan() });
+  o.querySelectorAll('[data-bin]').forEach(b => b.onclick = () => undoable(() => { S.plans.length = 3; S.active = Math.min(S.active, 2) }, 'Plan D removed.'));
+  $('#deal').onclick = newOptions;
+  if ($('#mkown')) $('#mkown').onclick = () => customise(S.active);
+  bindTrail(R);
   bindDock(m);
 }
 
@@ -498,7 +623,7 @@ function bindDock(m) {
   o.querySelectorAll('.dock [data-it]').forEach(b => b.onclick = () => { stopPlay(); const f = +b.dataset.it;
     if (PL) { S.gm = f; followPL(m) } else { S.gm = S.gm != null && runAt(m, S.gm)?.from === f ? null : f; if (S.gm == null) camBump++ }
     renderPlan() });
-  if ($('#whole')) $('#whole').onclick = () => { stopPlay(); if (PL) leavePlace(); S.gm = null; camBump++; renderPlan() };
+  if ($('#whole')) $('#whole').onclick = () => { stopPlay(); S.gm = null; camBump++; renderPlan() };
   $('#play').onclick = () => {
     if (playT) { stopPlay(); renderPlan(); return }
     if (S.gm == null || S.gm >= N - 1) S.gm = 0;
@@ -558,9 +683,9 @@ function planBody(p, st) {
     }).join('');
     return x;
   };
-  let h = `<section class="sect"><div class="shd"><div><div class="eyebrow">Shape the plan</div><h2 style="margin-top:10px">Your stays, then every other town</h2>
-      <p class="lede" style="max-width:680px">Paint months onto a town to move a stay; click a month in a stay to clear it. Brighter means a better month for ${lens === 'cost' ? 'your budget' : ACT[lens].short.toLowerCase()}. Click a town's name to look at it closely.</p></div>
-      <button class="btn" id="regen">Reset this plan</button></div>`;
+  let h = `<section class="sect"><div class="shd"><div><div class="eyebrow">${p.own ? `Plan D · ${OWN.name}` : `Shape ${nameOf(S.active)} · ${titleOf(p)}`}</div><h2 style="margin-top:10px">Your stays, then every other town</h2>
+      <p class="lede" style="max-width:680px">Paint months onto a town to move a stay; click a month in a stay to clear it.${p.own ? '' : ' Your changes go into Plan D, so this option stays as it is.'} Brighter means a better month for ${lens === 'cost' ? 'your budget' : ACT[lens].short.toLowerCase()}. Click a town's name to look at it closely.</p></div>
+      ${p.own ? `<button class="btn" id="regen">Start again from ${esc(p.from)}</button>` : `<button class="btn" id="fork">Customise this plan</button>`}</div>`;
   if (st.issues.length) h += `<div class="issues">${st.issues.map(i => `<div class="issue ${i.kind === 'info' ? 'info' : ''}">${i.kind === 'info' ? ICON.info : ICON.warn}<span>${esc(i.msg)}</span></div>`).join('')}</div>`;
   h += `<div class="card"><div class="gtools"><div class="seg">${[...A, 'cost'].map(a => `<button data-lens="${a}" class="${lens === a ? 'on' : ''}"><span class="sw" style="background:${COL[a]}"></span>${lensName(a)}</button>`).join('')}</div>
     <div class="legend">${lens === 'cost' ? 'dearer' : 'fewer'}<span class="rmp">${RAMP[lens].slice(1).map(c => `<i style="background:${c}"></i>`).join('')}</span>${lens === 'cost' ? 'cheaper' : lens === 'city' ? 'more city life' : 'more good days'}
@@ -625,13 +750,20 @@ function planBody(p, st) {
     const flip = () => { const rg = b.dataset.rg; S.rgOpen[rg] = b.getAttribute('aria-expanded') !== 'true'; save(); renderPlan() };
     b.onclick = flip; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip() } };
   });
-  $('#regen').onclick = () => { const kinds = { 'Most activity': 'activity', 'Lowest cost': 'cost', 'Balanced': 'balanced' }; p.months = generate(kinds[p.kind]); S.gm = null; if (PL) leavePlace(); camBump++; save(); renderPlan() };
+  if ($('#regen')) $('#regen').onclick = () => undoable(() => { p.months = [...p.base] }, `Plan D is back to ${p.from}.`);
+  if ($('#fork')) $('#fork').onclick = () => customise(S.active);
   for (const g of [$('#gridp'), $('#grid')]) {
     g.addEventListener('mousedown', e => {
       const c = e.target.closest('.cell[data-t]'); if (!c) return; e.preventDefault();
       const k = +c.dataset.k, id = c.dataset.t;
-      paint = { id, to: m[k] === id ? null : id, k, ids: mine };
-      m[k] = paint.to; renderPlan();
+      if (!p.own) {                                      // the options stay as laid out: the first change starts Plan D
+        if (ownPlan()) { customise(S.active); return }
+        S.plans[3] = { own: true, from: titleOf(p), base: [...m], months: [...m] }; S.active = 3; S.gm = null;
+        say(`You’re now editing Plan D, your copy of ${titleOf(p)}.`);
+      }
+      const mm = plan().months;
+      paint = { id, to: mm[k] === id ? null : id, k, ids: mine };
+      mm[k] = paint.to; renderPlan();
     });
     g.addEventListener('mouseover', e => {             // fill every month between the last one painted and this one
       if (!paint) return; const c = e.target.closest('.cell[data-t]'); if (!c) return;
@@ -646,18 +778,39 @@ function planBody(p, st) {
 
 /* ---------- close-up: one town on a real map, with what a month there costs and what a day there is like ---------- */
 const placePad = () => ({ left: innerWidth > 1280 ? 500 : 430, right: innerWidth > 1280 ? 400 : 360, top: 90, bottom: 70 });
-function enterPlace(id, k) {
-  stopPlay();
+let backTo = 0;                                         // how far down the plan page you were when you opened the town
+function enterPlace(id, k, track = true) {
+  stopPlay(); hush();
   const m = plan().months;
   if (k == null) { const r = runs(m).find(x => x.id === id); k = r ? r.from : (S.gm ?? 0) }
+  if (!PL) backTo = scrollY;
   S.gm = k; PL = { id, k, cm: cal(k) };
   if (scrollY > 0) scrollTo({ top: 0, behavior: 'smooth' });
-  intro(); renderPlan();
+  intro(); renderPlan(); if (track) trackUrl();
+}
+function wholePlan(track = true) {                      // back to the plan, where you left it
+  stopPlay(); leavePlace(); S.gm = null; intro(); renderPlan();
+  scrollTo(0, backTo); if (track) trackUrl();
 }
 function leavePlace() {
   PL = null; shownId = null; closePlace(); camBump++;
   $('#stage').classList.remove('place', 'mapon');
 }
+// the browser's own back and forward move between setup, the plan and its towns
+function trackUrl(replace) {
+  const st = { v: S.view, id: PL?.id || null, k: PL?.k ?? null }, h = PL ? '#' + PL.id : S.view === 'plan' ? '#plan' : '#setup';
+  if (!replace && location.hash === h && history.state?.k === st.k) return;
+  history[replace ? 'replaceState' : 'pushState'](st, '', h);
+}
+addEventListener('popstate', e => {
+  if (!D) return;
+  const st = e.state || { v: location.hash === '#plan' ? 'plan' : BY.has(location.hash.slice(1)) ? 'plan' : 'setup', id: BY.has(location.hash.slice(1)) ? location.hash.slice(1) : null, k: null };
+  if (st.v === 'plan' && !S.plans) buildPlans();
+  hush();
+  if (st.v !== S.view) { if (PL) leavePlace(); S.view = st.v; S.gm = null; save(); if (!st.id) { render(); return } render() }
+  if (st.id) enterPlace(st.id, st.k != null && st.k < S.months && plan().months[st.k] === st.id ? st.k : null, false);
+  else if (PL) wholePlan(false);
+});
 function placeMap() {
   const t = BY.get(PL.id), stg = $('#stage');
   const o = { rose: t.wind?.rose?.[PL.cm] || null, spotSub: sp => spotSub(sp, PL.cm), pad: placePad(), jump: !stg.classList.contains('mapon'), marks: placeMarks(t) };
@@ -744,7 +897,7 @@ function placeStage(p, st) {
   const h = HH[S.hh], c = t.cost, peak = c.peak.includes(cm);
   const rent = rentOf(t, L, cm), food = c.food * h.food, other = c.other * h.other, total = rent + food + other;
   const span = r => r.len === 1 ? `${MONL[cal(r.from)]} ${yearOf(r.from)}` : yearOf(r.from) === yearOf(r.to) ? `${MONL[cal(r.from)]} to ${MONL[cal(r.to)]} ${yearOf(r.to)}` : `${MONL[cal(r.from)]} ${yearOf(r.from)} to ${MONL[cal(r.to)]} ${yearOf(r.to)}`;
-  const eyebrow = r ? `Stay ${idx + 1} of ${R.length} · ${span(r)}` : `Not in ${p.name} · a look`;
+  const eyebrow = r ? `Stay ${idx + 1} of ${R.length} · ${span(r)}` : `Not in ${nameOf(S.active)} · a look`;
   const max = Math.max(S.target, total) * 1.06, pc = v => (v / max * 100).toFixed(2) + '%', over = total > S.target;
   const big = v => { const x = v * rate(); return sym() + (x >= 1e6 ? (x / 1e6).toFixed(2).replace(/0$/, '') + 'm' : Math.round(x / 1000) + 'k') };
   const bedrooms = h.sub.split(' · ')[0];
@@ -779,7 +932,7 @@ function placeStage(p, st) {
       <div class="yr"><div class="dh" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-bottom:6px"><span>The year here</span><span>click a month</span></div>${yearSvg(t, cm, inStay)}</div>
     </div>`;
   $('#ov').innerHTML = `<div class="scrim"></div>
-    <div class="lhs"><button class="back" id="back">${ICON.arrow}${p.name}, the whole plan</button>
+    <div class="lhs"><button class="back" id="back">${ICON.arrow}Back to ${nameOf(S.active)} · ${titleOf(p)}</button>
       <div class="eyebrow sn"><span>${eyebrow}</span>${r && R.length > 1 ? `<span class="snv">${[[idx - 1, 'Previous', 'M9.5 3 5 8l4.5 5'], [idx + 1, 'Next', 'M6.5 3 11 8l-4.5 5']].map(([i, w, d]) => i >= 0 && i < R.length ? `<button data-stay="${i}" aria-label="${w} stay" data-tip="${w} stay: ${esc(BY.get(R[i].id).town)}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>` : `<button disabled aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`).join('')}</span>` : ''}</div>
       <h1 class="display">${esc(t.town)}<br><em>${t.region && !t.town.startsWith(t.region) ? esc(t.region) + ', ' : ''}${cname(t.country)}</em></h1>
       <div class="coord">${Math.abs(t.lat).toFixed(2)}° ${t.lat < 0 ? 'S' : 'N'} &nbsp;·&nbsp; ${Math.abs(t.lon).toFixed(2)}° ${t.lon < 0 ? 'W' : 'E'}${t.life.population ? ` &nbsp;·&nbsp; ${people(t.life.population).replace(/^A (village|small town|town|city) of about /, (m, k) => k + ' of ').replace(/ people$/, '')}` : ''}</div>
@@ -788,6 +941,7 @@ function placeStage(p, st) {
       ${cost}
     </div>
     ${dayp}
+    ${trail(R)}
     <div class="glass mkey" style="left:${planX() * 100}%">
       <span data-tip="Cafés, restaurants and bars; where they crowd together, one mark with a count">${eatB(16)}eating out</span><span data-tip="Supermarkets and markets">${bskB(false, 16)}groceries</span>
       <span><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="${INK}"><circle cx="9" cy="9" r="2.4" stroke-opacity=".8"/><circle cx="9" cy="9" r="5" stroke-opacity=".5"/><circle cx="9" cy="9" r="7.6" stroke-opacity=".3"/></svg>centre<span class="xl">, 5 · 10 · 15 min walk</span></span>
@@ -796,7 +950,8 @@ function placeStage(p, st) {
       <span class="zm"><button data-z="-1" aria-label="Zoom out">−</button><button data-z="1" aria-label="Zoom in">+</button></span></div>
     <div class="mapmsg" id="mapmsg"></div>`;
   const o = $('#ov');
-  $('#back').onclick = () => { stopPlay(); leavePlace(); renderPlan() };
+  $('#back').onclick = () => wholePlan();
+  bindTrail(R);
   o.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { PL.cm = +b.dataset.pm; renderPlan() });
   o.querySelectorAll('[data-z]').forEach(b => b.onclick = () => zoomPlace(+b.dataset.z));
   o.querySelectorAll('[data-stay]').forEach(b => b.onclick = () => { const x = R[+b.dataset.stay]; enterPlace(x.id, x.from) });
@@ -1005,6 +1160,14 @@ function drawScatter(mine) {
   BY = new Map(TOWNS.map(t => [t.id, t]));
   if (S.plans && S.plans.some(p => p.months.length !== S.months || p.months.some(id => id && !BY.has(id)))) S.plans = null;
   if (!S.plans && S.view !== 'setup') buildPlans();
+  S.stamped ||= { start: S.start, months: S.months };
+  // older saves could hold two options with the same towns: lay the later one out afresh
+  S.plans?.slice(0, 3).forEach((p, i, all) => { const o = all.slice(0, i).map(q => q.months); if (o.some(x => x.join() === p.months.join())) p.months = fresh(p.k, o) });
   S.gm = null;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const want = location.hash.slice(1);                   // a link straight to a town, the plan or setup
+  if (BY.has(want) || want === 'plan') { if (!S.plans) buildPlans(); S.view = 'plan' } else if (want === 'setup') S.view = 'setup';
   render();
+  if (BY.has(want)) enterPlace(want, null, false);
+  trackUrl(true);
 })();
