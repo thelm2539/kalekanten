@@ -2,7 +2,7 @@
 // Data for Seasons (seasons/index.html). No dependencies.
 //
 //   node agents/seasons-life.mjs    → agents/out/seasons-life.json   OpenStreetMap around each town (cached; run first for new towns)
-//   node agents/seasons-build.mjs   → seasons/data.json              what the page loads
+//   node agents/seasons-build.mjs   → seasons/data.json              what the page loads (and seasons/towns/, one file per close-up)
 //
 // Reads public inputs only: the catalogue (seasons/catalogue/towns.json and countries.json), the computed climate and surf model
 // (agents/out/seasons-model.json) and the OpenStreetMap fetches (agents/out/seasons-life.json, seasons-poi.json). It never reads
@@ -16,7 +16,7 @@
 //            15% more in cities of a million or more.
 //   stay     holiday stays for one passport (PASSPORT below), the only one researched so far
 //   visas    by country: the nomad or other medium-stay visa open to that passport after the holiday stay
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -239,5 +239,9 @@ if (stray.length) regions.push(['Elsewhere', stray]);
 towns.sort((a, b) => a.lon - b.lon);
 const out = { built: new Date().toISOString(), fx: { USD: FX.USD }, passport: PASSPORT, visas: { read: VISAS.read, ...Object.fromEntries(used.map(c => [c, VISAS.countries[c]])) }, regions, towns,
   notes: 'Design mock. Surf is modelled from wave and wind history; hiking is weather only; city is a stand-in index; rents are for furnished lets, scaled per household, and estimated from the country’s rent level where listings haven’t been read.' };
+// what only a town's close-up needs (map dots, wind, shops, trails) goes in a file per town, so the page can open on a small data.json
+const CLOSE = ['poi', 'wind', 'groc', 'outdoors'], dir = join(root, 'seasons', 'towns');
+rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+for (const t of towns) { writeFileSync(join(dir, t.id + '.json'), JSON.stringify(Object.fromEntries(CLOSE.map(k => [k, t[k]])))); for (const k of CLOSE) delete t[k] }
 writeFileSync(join(root, 'seasons', 'data.json'), JSON.stringify(out));
 console.log(`seasons-build: ${towns.length} towns in ${used.length} countries, ${towns.filter(t => t.cost.est).length} with estimated rents (A$${Math.round(fit?.a)} × rent index^${fit?.b.toFixed(2)}) → seasons/data.json (A$1 = US$${FX.USD})`);

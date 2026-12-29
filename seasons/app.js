@@ -366,7 +366,7 @@ document.addEventListener('mousemove', e => {
 });
 
 /* ---------- shell ---------- */
-let G = null, playT = 0, camBump = 0, PL = null, shownId = null;   // PL: the town in close-up { id, k: plan month, cm: calendar month }
+let warmT = 0, G = null, playT = 0, camBump = 0, PL = null, shownId = null;   // PL: the town in close-up { id, k: plan month, cm: calendar month }
 const stopPlay = () => { if (playT) { clearInterval(playT); playT = 0 } };
 const withGlobe = fn => { if (G) G.then(ok => ok && fn()) };
 const lenText = n => n === 12 ? '1 year' : n === 24 ? '2 years' : n > 12 && n % 12 === 0 ? `${n / 12} years` : `${n} months`;
@@ -491,7 +491,7 @@ function renderPlan() {
   if (PL) placeStage(p, st); else planStage(p, st);
   if (PL) placeBody(p); else planBody(p, st);
   withGlobe(() => planScene(st));
-  if (PL) placeMap(); else setTimeout(warmPlace, 1500);
+  if (PL) placeMap(); else { clearTimeout(warmT); warmT = setTimeout(() => { warmPlace(); warmTowns() }, 1500) }
 }
 
 // the plans side by side, at the top of the itinerary: pick one, keep it, deal new ones, or make your own as Plan D.
@@ -834,7 +834,23 @@ function planBody(p, st) {
 /* ---------- close-up: one town on a real map, with what a month there costs and what a day there is like ---------- */
 const placePad = () => ({ left: innerWidth > 1280 ? 500 : 430, right: innerWidth > 1280 ? 400 : 360, top: 90, bottom: 70 });
 let backTo = 0;                                         // how far down the plan page you were when you opened the town
-function enterPlace(id, k, track = true) {
+// a town's close-up (map dots, wind, shops, trails) comes in its own small file, fetched on the way in and ahead of time for the plan's towns
+const CLOSE = new Map();
+function closeUp(id) {
+  if (!CLOSE.has(id)) CLOSE.set(id, fetch(`towns/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json() })
+    .then(d => { Object.assign(BY.get(id), d); BY.get(id).near = true }).catch(e => { CLOSE.delete(id); console.warn('close-up', id, e) }));
+  return CLOSE.get(id);
+}
+async function warmTowns() { for (const id of new Set(plan()?.months.filter(Boolean))) if (!PL) await closeUp(id) }
+let going = 0;
+async function enterPlace(id, k, track = true) {
+  const me = ++going;
+  if (!BY.get(id).near) {
+    document.body.style.cursor = 'progress';
+    await Promise.race([closeUp(id), new Promise(r => setTimeout(r, 8000))]);
+    document.body.style.cursor = '';
+    if (me !== going || S.view !== 'plan') return;        // you went somewhere else meanwhile
+  }
   stopPlay(); hush();
   const m = plan().months;
   if (k == null) { const r = runs(m).find(x => x.id === id); k = r ? r.from : (S.gm ?? 0) }
@@ -844,7 +860,7 @@ function enterPlace(id, k, track = true) {
   intro(); renderPlan(); if (track) trackUrl();
 }
 function wholePlan(track = true) {                      // back to the plan, where you left it
-  stopPlay(); leavePlace(); S.gm = null; intro(); renderPlan();
+  going++; stopPlay(); leavePlace(); S.gm = null; intro(); renderPlan();
   scrollTo(0, backTo); if (track) trackUrl();
 }
 function leavePlace() {
@@ -1202,12 +1218,13 @@ function drawScatter(mine) {
 /* ---------- start ---------- */
 (async () => {
   G = initGlobe($('#gl'), $('#pins')).then(() => true, e => { console.warn('globe', e); return false });
+  $('#ov').innerHTML = '<div class="empty wait"><p>Loading the towns…</p></div>';
   try {
-    const r = await fetch('data.json', { cache: 'no-store' });
+    const r = await fetch('data.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     D = await r.json();
   } catch {
-    $('#ov').innerHTML = `<div class="empty"><h2>No data yet</h2><p>On this computer run <code>node agents/seasons-build.mjs</code>, then serve the site folder and open <code>/seasons/</code>.</p></div>`;
+    $('#ov').innerHTML = `<div class="empty"><h2>The towns didn’t load</h2><p>The connection may have dropped. <button class="btn" onclick="location.reload()">Try again</button></p></div>`;
     return;
   }
   REGIONS = D.regions || [];
@@ -1224,6 +1241,6 @@ function drawScatter(mine) {
   const want = location.hash.slice(1);                   // a link straight to a town, the plan or setup
   if (BY.has(want) || want === 'plan') { if (!S.plans) buildPlans(); S.view = 'plan' } else if (want === 'setup') S.view = 'setup';
   render();
-  if (BY.has(want)) enterPlace(want, null, false);
+  if (BY.has(want)) await enterPlace(want, null, false);
   trackUrl(true);
 })();
